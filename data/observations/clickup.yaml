@@ -438,3 +438,13 @@
   observedAt: 2026-10-20T01:18:42Z
   observedBy: scanner@0.4.0
   evidence: https://mcp.clickup.com/.well-known/oauth-authorization-server — HTTP 200; all 3 endpoints use https
+- server: clickup
+  feature: mcp.as.cimd
+  revision:
+    spec: mcp-authorization
+    revision: 2026-07-28
+  status: supported
+  method: passive-scan
+  observedAt: 2026-12-01T02:20:49Z
+  observedBy: scanner@0.4.0
+  evidence: "https://mcp.clickup.com/.well-known/oauth-authorization-server — HTTP 200; client_id_metadata_document_supported: true"

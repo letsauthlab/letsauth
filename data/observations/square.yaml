@@ -438,3 +438,23 @@
   observedAt: 2026-11-03T02:18:57Z
   observedBy: scanner@0.4.0
   evidence: "https://mcp.squareup.com/.well-known/oauth-authorization-server — HTTP 200; code_challenge_methods_supported: [S256, plain]"
+- server: square
+  feature: mcp.rs.scope-challenge
+  revision:
+    spec: mcp-authorization
+    revision: 2026-07-28
+  status: unsupported
+  method: passive-scan
+  observedAt: 2026-12-01T02:20:49Z
+  observedBy: scanner@0.4.0
+  evidence: 'https://mcp.squareup.com/sse — HTTP 401; WWW-Authenticate: Bearer realm="OAuth", resource_metadata="https://mcp.squareup.com/.well-known/oauth-protected-resource/sse", no scope parameter'
+- server: square
+  feature: mcp.as.iss-param
+  revision:
+    spec: mcp-authorization
+    revision: 2026-07-28
+  status: supported
+  method: passive-scan
+  observedAt: 2026-12-01T02:20:49Z
+  observedBy: scanner@0.4.0
+  evidence: "https://mcp.squareup.com/.well-known/oauth-authorization-server — HTTP 200; authorization_response_iss_parameter_supported: true"
