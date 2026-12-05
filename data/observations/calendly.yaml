@@ -138,3 +138,23 @@
   observedAt: 2026-11-12T02:19:33Z
   observedBy: scanner@0.4.0
   evidence: https://calendly.com/.well-known/oauth-authorization-server — HTTP 200; all 3 endpoints use https
+- server: calendly
+  feature: mcp.prm.scopes-supported
+  revision:
+    spec: mcp-authorization
+    revision: 2026-07-28
+  status: supported
+  method: passive-scan
+  observedAt: 2026-12-05T02:23:49Z
+  observedBy: scanner@0.4.0
+  evidence: "https://mcp.calendly.com/.well-known/oauth-protected-resource — HTTP 200; scopes_supported: [mcp:contacts:read, mcp:contacts:write, mcp:notetaker:read, mcp:scheduling:read, mcp:scheduling:write]"
+- server: calendly
+  feature: mcp.prm.no-offline-access
+  revision:
+    spec: mcp-authorization
+    revision: 2026-07-28
+  status: supported
+  method: passive-scan
+  observedAt: 2026-12-05T02:23:49Z
+  observedBy: scanner@0.4.0
+  evidence: "https://mcp.calendly.com/.well-known/oauth-protected-resource — HTTP 200; scopes_supported without offline_access: [mcp:contacts:read, mcp:contacts:write, mcp:notetaker:read, mcp:scheduling:read, mcp:scheduling:write]"
