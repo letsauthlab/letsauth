@@ -418,3 +418,53 @@
   observedAt: 2026-10-20T01:18:42Z
   observedBy: scanner@0.4.0
   evidence: https://mcp.paypal.com/.well-known/oauth-authorization-server — HTTP 200; all 4 endpoints use https
+- server: paypal
+  feature: mcp.prm.scopes-supported
+  revision:
+    spec: mcp-authorization
+    revision: 2026-07-28
+  status: supported
+  method: passive-scan
+  observedAt: 2026-12-18T02:26:11Z
+  observedBy: scanner@0.4.0
+  evidence: "https://mcp.paypal.com/.well-known/oauth-protected-resource/sse — HTTP 200; scopes_supported: [email, https://uri.paypal.com/services/checkout/payment-resources/readwrite, https://uri.paypal.com/services/disputes/read, https://uri.paypal.com/services/invoicing, https://uri.paypal.com/services/paypa…"
+- server: paypal
+  feature: mcp.rs.scope-challenge
+  revision:
+    spec: mcp-authorization
+    revision: 2026-07-28
+  status: supported
+  method: passive-scan
+  observedAt: 2026-12-18T02:26:11Z
+  observedBy: scanner@0.4.0
+  evidence: "https://mcp.paypal.com/sse — HTTP 401; WWW-Authenticate scope: [openid, email, https://uri.paypal.com/services/invoicing, https://uri.paypal.com/services/reporting/search/read, https://uri.paypal.com/services/paypalattributes, https://uri.paypal.com/services/checkout/payment-resources/readwrite, ht…"
+- server: paypal
+  feature: mcp.prm.no-offline-access
+  revision:
+    spec: mcp-authorization
+    revision: 2026-07-28
+  status: supported
+  method: passive-scan
+  observedAt: 2026-12-18T02:26:11Z
+  observedBy: scanner@0.4.0
+  evidence: "https://mcp.paypal.com/.well-known/oauth-protected-resource/sse — HTTP 200; scopes_supported without offline_access: [email, https://uri.paypal.com/services/checkout/payment-resources/readwrite, https://uri.paypal.com/services/disputes/read, https://uri.paypal.com/services/invoicing, https://uri.pa…"
+- server: paypal
+  feature: mcp.as.cimd
+  revision:
+    spec: mcp-authorization
+    revision: 2026-07-28
+  status: supported
+  method: passive-scan
+  observedAt: 2026-12-18T02:26:11Z
+  observedBy: scanner@0.4.0
+  evidence: "https://mcp.paypal.com/.well-known/oauth-authorization-server — HTTP 200; client_id_metadata_document_supported: true"
+- server: paypal
+  feature: mcp.as.iss-param
+  revision:
+    spec: mcp-authorization
+    revision: 2026-07-28
+  status: supported
+  method: passive-scan
+  observedAt: 2026-12-18T02:26:11Z
+  observedBy: scanner@0.4.0
+  evidence: "https://mcp.paypal.com/.well-known/oauth-authorization-server — HTTP 200; authorization_response_iss_parameter_supported: true"
