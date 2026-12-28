@@ -138,3 +138,73 @@
   observedAt: 2026-11-12T02:19:33Z
   observedBy: scanner@0.4.0
   evidence: https://accounts.google.com/.well-known/oauth-authorization-server — HTTP 200; all 6 endpoints use https
+- server: google-bigquery
+  feature: mcp.as.issuer-match
+  revision:
+    spec: mcp-authorization
+    revision: 2026-07-28
+  status: unknown
+  method: passive-scan
+  observedAt: 2026-12-28T02:22:36Z
+  observedBy: scanner@0.4.0
+  evidence: https://accounts.google.com/.well-known/openid-configuration — connection; could not fetch the authorization server metadata
+- server: google-bigquery
+  feature: mcp.as.metadata
+  revision:
+    spec: mcp-authorization
+    revision: 2026-07-28
+  status: unknown
+  method: passive-scan
+  observedAt: 2026-12-28T02:22:36Z
+  observedBy: scanner@0.4.0
+  evidence: https://accounts.google.com/.well-known/openid-configuration — connection; could not fetch the authorization server metadata
+- server: google-bigquery
+  feature: mcp.as.cimd
+  revision:
+    spec: mcp-authorization
+    revision: 2026-07-28
+  status: unknown
+  method: passive-scan
+  observedAt: 2026-12-28T02:22:36Z
+  observedBy: scanner@0.4.0
+  evidence: https://accounts.google.com/.well-known/openid-configuration — connection; could not fetch the authorization server metadata
+- server: google-bigquery
+  feature: mcp.as.dcr
+  revision:
+    spec: mcp-authorization
+    revision: 2026-07-28
+  status: unknown
+  method: passive-scan
+  observedAt: 2026-12-28T02:22:36Z
+  observedBy: scanner@0.4.0
+  evidence: https://accounts.google.com/.well-known/openid-configuration — connection; could not fetch the authorization server metadata
+- server: google-bigquery
+  feature: mcp.as.iss-param
+  revision:
+    spec: mcp-authorization
+    revision: 2026-07-28
+  status: unknown
+  method: passive-scan
+  observedAt: 2026-12-28T02:22:36Z
+  observedBy: scanner@0.4.0
+  evidence: https://accounts.google.com/.well-known/openid-configuration — connection; could not fetch the authorization server metadata
+- server: google-bigquery
+  feature: mcp.as.pkce-s256
+  revision:
+    spec: mcp-authorization
+    revision: 2026-07-28
+  status: unknown
+  method: passive-scan
+  observedAt: 2026-12-28T02:22:36Z
+  observedBy: scanner@0.4.0
+  evidence: https://accounts.google.com/.well-known/openid-configuration — connection; could not fetch the authorization server metadata
+- server: google-bigquery
+  feature: mcp.as.https
+  revision:
+    spec: mcp-authorization
+    revision: 2026-07-28
+  status: unknown
+  method: passive-scan
+  observedAt: 2026-12-28T02:22:36Z
+  observedBy: scanner@0.4.0
+  evidence: https://accounts.google.com/.well-known/openid-configuration — connection; could not fetch the authorization server metadata
