@@ -1,4 +1,5 @@
 import type { Feature } from "../schema";
+import { isTransient } from "./fetch";
 import type { Probe, RequestRecord } from "./probe";
 import { type Check, type CheckOutcome, firstOf, type Strategy, strategy } from "./strategies";
 import { sameIssuer } from "./urls";
@@ -52,16 +53,22 @@ function showSet(value: unknown): string {
   return show(value);
 }
 
+/** Marks an `unknown` outcome that rests on a request that failed on the way. */
+function unlessReached(outcome: CheckOutcome, requests: (RequestRecord | undefined)[]) {
+  return requests.some(isTransient) ? { ...outcome, unreached: true as const } : outcome;
+}
+
 const recordOf = (probe: Probe, url: string | undefined) =>
   probe.requests.find((r) => r.url === url);
 
 /** The well-known requests of a probe, as words for the evidence. */
-function wellKnownTried(probe: Probe): string {
-  return probe.requests
-    .filter((r) => r.url.includes("/.well-known/oauth-protected-resource"))
+const wellKnownRequests = (probe: Probe) =>
+  probe.requests.filter((r) => r.url.includes("/.well-known/oauth-protected-resource"));
+
+const wellKnownTried = (probe: Probe) =>
+  wellKnownRequests(probe)
     .map((r) => httpWord(r))
     .join(", ");
-}
 
 /** Every request of the endpoint ladder, as words: `GET HTTP 405, POST HTTP 400`. */
 function endpointTried(probe: Probe): string {
@@ -83,14 +90,17 @@ function prmMissing(probe: Probe): CheckOutcome {
   const last = probe.prmLast;
   const url = last?.url ?? probe.target;
   if (probe.prmOutcome === "error") {
-    return {
-      status: "unknown",
-      evidence: evidence(
-        url,
-        last,
-        `could not fetch the protected resource metadata (well-known ${wellKnownTried(probe)}; ${challengeWord(probe)})`,
-      ),
-    };
+    return unlessReached(
+      {
+        status: "unknown",
+        evidence: evidence(
+          url,
+          last,
+          `could not fetch the protected resource metadata (well-known ${wellKnownTried(probe)}; ${challengeWord(probe)})`,
+        ),
+      },
+      [...wellKnownRequests(probe), ...probe.endpointRequests, probe.pointerLast],
+    );
   }
   return {
     status: "unknown",
@@ -120,10 +130,13 @@ function asMissing(probe: Probe): CheckOutcome {
   const last = probe.asLast;
   const url = last?.url ?? probe.issuer ?? probe.target;
   if (probe.asOutcome === "error") {
-    return {
-      status: "unknown",
-      evidence: evidence(url, last, "could not fetch the authorization server metadata"),
-    };
+    return unlessReached(
+      {
+        status: "unknown",
+        evidence: evidence(url, last, "could not fetch the authorization server metadata"),
+      },
+      asRequests(probe),
+    );
   }
   return {
     status: "unknown",
@@ -135,17 +148,21 @@ function asMissing(probe: Probe): CheckOutcome {
   };
 }
 
-function asTried(probe: Probe): string {
-  return probe.requests
-    .filter(
-      (r) =>
-        probe.issuer &&
-        r.url.startsWith(new URL(probe.issuer).origin) &&
-        r.url.includes("/.well-known/"),
-    )
+function asRequests(probe: Probe): RequestRecord[] {
+  // the issuer itself is requested by nobody: a record of it is a refusal or a failed lookup
+  if (probe.asLast?.url === probe.issuer) return probe.asLast ? [probe.asLast] : [];
+  return probe.requests.filter(
+    (r) =>
+      probe.issuer &&
+      r.url.startsWith(new URL(probe.issuer).origin) &&
+      r.url.includes("/.well-known/"),
+  );
+}
+
+const asTried = (probe: Probe) =>
+  asRequests(probe)
     .map((r) => httpWord(r))
     .join(", ");
-}
 
 type Prm = NonNullable<Probe["prm"]>;
 type As = NonNullable<Probe["as"]>;
@@ -199,10 +216,13 @@ const CHALLENGE_UNKNOWN = strategy(
     const rec = probe.challengeLast;
     const url = rec?.url ?? probe.target;
     if (probe.challengeOutcome === "error") {
-      return {
-        status: "unknown",
-        evidence: evidence(url, rec, `could not reach the endpoint (${endpointTried(probe)})`),
-      };
+      return unlessReached(
+        {
+          status: "unknown",
+          evidence: evidence(url, rec, `could not reach the endpoint (${endpointTried(probe)})`),
+        },
+        probe.endpointRequests,
+      );
     }
     return {
       status: "unknown",
@@ -265,14 +285,17 @@ export const CHECK_STRATEGIES: Record<string, readonly Strategy[]> = {
             evidence: evidence(url, last, `not at either well-known location (${tried})`),
           };
         }
-        return {
-          status: "unknown",
-          evidence: evidence(
-            url,
-            last,
-            "could not fetch the well-known protected resource metadata",
-          ),
-        };
+        return unlessReached(
+          {
+            status: "unknown",
+            evidence: evidence(
+              url,
+              last,
+              "could not fetch the well-known protected resource metadata",
+            ),
+          },
+          wellKnownRequests(probe),
+        );
       },
     ),
   ],
@@ -330,14 +353,19 @@ export const CHECK_STRATEGIES: Record<string, readonly Strategy[]> = {
       "the required resource identifier matches the discovery route",
       (probe) =>
         !probe.prm && probe.prmInvalid
-          ? {
-              status: probe.prmOutcome === "error" ? "unknown" : "unsupported",
-              evidence: evidence(
-                probe.prmInvalid.url,
-                probe.prmInvalid,
-                probe.prmInvalid.detail ?? "invalid resource",
-              ),
-            }
+          ? unlessReached(
+              {
+                status: probe.prmOutcome === "error" ? "unknown" : "unsupported",
+                evidence: evidence(
+                  probe.prmInvalid.url,
+                  probe.prmInvalid,
+                  probe.prmInvalid.detail ?? "invalid resource",
+                ),
+              },
+              probe.prmOutcome === "error"
+                ? [...wellKnownRequests(probe), ...probe.endpointRequests, probe.pointerLast]
+                : [],
+            )
           : undefined,
     ),
     fromPrm(

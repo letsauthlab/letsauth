@@ -28,6 +28,21 @@ export type FetchError =
   | "rate-limit";
 
 /**
+ * Failures of the way to the server, not answers from it: the next request may well succeed. A
+ * cell that rests on one is `unreached`, which the append rule never lets replace what the
+ * scanner has already seen (spec 027).
+ */
+const TRANSIENT: ReadonlySet<FetchError> = new Set([
+  "timeout",
+  "connection",
+  "rate-limit",
+  "server-error",
+]);
+
+export const isTransient = (r: { error?: FetchError } | undefined): boolean =>
+  r?.error !== undefined && TRANSIENT.has(r.error);
+
+/**
  * json mode — found: 2xx and a JSON object. absent: a definite answer without one (4xx, or 2xx
  * that is not JSON). error: no answer to judge by.
  * challenge mode — found: a 401 (a challenge to read, header present or not). absent: any other
@@ -87,10 +102,17 @@ function classify(err: unknown): { error: FetchError; detail: string } {
     code?: string;
     cause?: { code?: string; message?: string };
     message?: string;
+    /** Node's AggregateError when every address of a host failed. */
+    errors?: { code?: string; address?: string }[];
   };
   if (e?.name === "TimeoutError" || e?.name === "AbortError")
     return { error: "timeout", detail: "timed out" };
   const code = e?.cause?.code ?? e?.code ?? "";
+  if (e?.errors?.length) {
+    const tried = e.errors.map((x) => [x.code, x.address].filter(Boolean).join(" "));
+    return { error: "connection", detail: `${tried.length} addresses: ${tried.join(", ")}` };
+  }
+  if (code === "UNRESOLVED") return { error: "connection", detail: e.message ?? code };
   if (code === "REFUSED") return { error: "refused", detail: e.message ?? "refused" };
   if (/CERT|TLS|SSL|EPROTO|UNABLE_TO_VERIFY|DEPTH_ZERO|SELF_SIGNED|HOSTNAME_MISMATCH/i.test(code)) {
     return { error: "tls", detail: code };

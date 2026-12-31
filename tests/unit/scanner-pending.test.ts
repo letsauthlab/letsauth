@@ -90,13 +90,14 @@ describe("listPendingScannerPulls", () => {
     expect(urls[0]).toContain("/repos/o/r/pulls?state=open&base=main");
   });
 
-  it("names the pending pull requests in the description", () => {
+  it("says which pull requests it replaces and which it only compared with (spec 027)", () => {
+    const pull = (number: number) => ({ number, head: `scanner/${number}`, url: "" });
     expect(pendingNote([])).toBe("");
-    const note = pendingNote([
-      { number: 82, head: "scanner/a", url: "" },
-      { number: 83, head: "scanner/b", url: "" },
-      { number: 85, head: "scanner/c", url: "" },
-    ]);
-    expect(note).toContain("#82, #83 and #85");
+    const carried = pendingNote([pull(82), pull(83), pull(85)]);
+    expect(carried).toContain("the observations of #82, #83 and #85");
+    expect(carried).toContain("replaces them");
+    const both = pendingNote([pull(82)], [pull(90)]);
+    expect(both).toContain("replaces it");
+    expect(both).toContain("Compared with the observations of #90, which waits for a maintainer");
   });
 });

@@ -12,13 +12,15 @@
  *   SCANNER_BASE      base branch (default main)
  *   SCANNER_WORKDIR   where to clone (default a fresh directory under the system temp dir)
  *
- * Steps: shallow-clone the base branch, install, lay the observations of the open scanner pull
- * requests over the clone (spec 018), `pnpm scan --all --write --summary`, take the overlay back
- * out, validate the data and the append-only rule, and when the scan appended anything that
- * neither main nor a pending pull request carries, commit it to a new branch
- * scanner/<date>-<hhmm>, push it, open one pull request whose description is the run summary.
- * Earlier pull requests stay open with their evidence (spec 014). Nothing is merged without
- * review. Exit 0 when nothing changed or the pull request is up; exit 1 when a step fails.
+ * Steps (spec 027): merge the open scanner pull requests that are ready, shallow-clone the base
+ * branch, install, lay the observations of the ones still open over the clone,
+ * `pnpm scan --all --write --summary`, validate the data and the append-only rule, and when the
+ * scan appended anything new, commit it to a new branch scanner/<date>-<hhmm>, push it and open
+ * one pull request whose description is the run summary. It also carries the observations of
+ * earlier pull requests that could not merge, which are then closed; one that waits for a person
+ * is left alone. Last, the run waits for CI and the review and merges what they passed. Nothing
+ * is merged without an approving review and green CI. Exit 0 when nothing changed or the pull
+ * request is up, merged or not; exit 1 when a step fails.
  *
  * The token never appears in a command line, a remote URL, the clone's config or a log line:
  * git reads the auth header from GIT_CONFIG_* environment variables, child processes never write
@@ -30,6 +32,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { installationToken } from "../src/scanner/github-app";
+import { closePull, type GitHub, mergeWhenReady, settle } from "../src/scanner/merge";
 import {
   branchFor,
   commitMessage,
@@ -68,11 +71,18 @@ for (const stream of [process.stdout, process.stderr]) {
     )) as typeof stream.write;
 }
 
+/** How long a run waits for CI and the review of its own pull request (CI takes about 7 minutes). */
+const MERGE_WAIT_MS = 15 * 60_000;
+/** The job is stopped after 30 minutes; no wait goes beyond this. */
+const RUN_LIMIT_MS = 27 * 60_000;
+
 interface Credentials {
   token: string;
   name: string;
   email: string;
   via: string;
+  /** The login its pull requests carry; undefined for a personal token, which never merges. */
+  login?: string;
 }
 
 async function credentials(): Promise<Credentials> {
@@ -85,7 +95,11 @@ async function credentials(): Promise<Credentials> {
       fetch: github,
     });
     secrets.push(minted.token);
-    return { ...minted, via: `GitHub App ${minted.name}, token valid until ${minted.expiresAt}` };
+    return {
+      ...minted,
+      login: minted.name,
+      via: `GitHub App ${minted.name}, token valid until ${minted.expiresAt}`,
+    };
   }
   const token = process.env.SCANNER_TOKEN;
   if (token) {
@@ -173,9 +187,9 @@ function observationFiles(): Map<string, string> {
 }
 
 /**
- * Lays the observations of every pending scanner pull request over the clone's files (spec 018),
- * oldest pull request first, so the append rule compares with them as well as with main.
- * Returns the files as they read after the overlay.
+ * Lays the observations of open scanner pull requests over the clone's files (spec 018), oldest
+ * pull request first, so the append rule compares with them as well as with main. Returns the
+ * files as they read after the overlay.
  */
 function overlayPending(pending: readonly PendingPull[]): Map<string, string> {
   const files = observationFiles();
@@ -202,14 +216,17 @@ function overlayPending(pending: readonly PendingPull[]): Map<string, string> {
 }
 
 /**
- * Takes the pending overlay back out (spec 018): every file is `main`'s text followed by what the
- * scan appended after the overlay, so the pull request carries only what is new.
+ * Takes the observations of the held pull requests back out (spec 018, 027): every file is its
+ * text in `kept` (main and the carried observations) followed by what the scan appended after the
+ * overlay. Returns whether the scan appended anything.
  */
-function keepOnlyNew(onMain: Map<string, string>, overlaid: Map<string, string>): void {
+function takeOutHeld(kept: Map<string, string>, overlaid: Map<string, string>): boolean {
+  let anything = false;
   for (const [path, after] of observationFiles()) {
     const before = overlaid.get(path) ?? "";
     const appended = appendedText(before, after);
-    const base = onMain.get(path);
+    if (appended !== "") anything = true;
+    const base = kept.get(path);
     if (base === undefined && appended === "") {
       // a file only a pending pull request created, with nothing new in it
       rmSync(join(workdir, path));
@@ -217,6 +234,7 @@ function keepOnlyNew(onMain: Map<string, string>, overlaid: Map<string, string>)
     }
     writeFileSync(join(workdir, path), onto(base ?? "", appended));
   }
+  return anything;
 }
 
 async function main(): Promise<void> {
@@ -225,6 +243,14 @@ async function main(): Promise<void> {
     const token = auth.token;
     authenticateGit(token);
     console.log(`authenticated as ${auth.via}`);
+    const gh: GitHub = { repo, token, fetch: github };
+
+    // merge what is ready before anything else, so the scan compares with an up-to-date main
+    const open = await listPendingScannerPulls({ repo, token, base, fetch: github });
+    const { held, stuck, conflict } = auth.login
+      ? await settle(gh, open, auth.login)
+      : { held: open, stuck: [], conflict: false };
+
     run("git", [
       "clone",
       "--depth",
@@ -237,10 +263,9 @@ async function main(): Promise<void> {
     // --prod=false: the image sets NODE_ENV=production and tsx is a dev dependency
     run("pnpm", ["install", "--frozen-lockfile", "--prod=false", "--prefer-offline"], inRepo);
 
-    // the observations open scanner pull requests already carry: the scan compares with them too
-    const pending = await listPendingScannerPulls({ repo, token, base, fetch: github });
-    const onMain = observationFiles();
-    const overlaid = overlayPending(pending);
+    // the observations open scanner pull requests already hold: the scan compares with them too
+    const kept = overlayPending(stuck);
+    const overlaid = overlayPending(held);
 
     // a refused or failing server exits 1 but the others are still written; the summary says which
     try {
@@ -249,22 +274,33 @@ async function main(): Promise<void> {
       console.warn("some servers could not be scanned; see the summary");
     }
 
-    keepOnlyNew(onMain, overlaid);
+    const anything = takeOutHeld(kept, overlaid);
 
     run("pnpm", ["validate:data"], inRepo);
     run("pnpm", ["check:append-only", "HEAD"], inRepo);
 
+    // without a new observation, only several stuck pull requests or a conflicting one are worth
+    // a new pull request: a single one that waits for CI or a review can still merge as it is
+    const pending = held.length + stuck.length;
+    const replace = stuck.length > 1 || (stuck.length === 1 && conflict);
     const changed = run("git", ["status", "--porcelain", "--", OBSERVATIONS], inRepo).trim();
     if (!changed) {
+      // main already has every observation of the stuck ones, and the scan added none
+      for (const pull of stuck) {
+        await closePull(gh, pull.number);
+        console.log(`closed #${pull.number}: ${base} already has its observations`);
+      }
+    }
+    if (!changed || (!anything && !replace)) {
       console.log(
-        pending.length
-          ? `nothing new beyond main and ${pending.length} pending scanner pull request${pending.length === 1 ? "" : "s"}`
+        pending > 0
+          ? `nothing new beyond main and ${pending} open scanner pull request${pending === 1 ? "" : "s"}`
           : "nothing to append",
       );
-      process.exit(0);
+      return;
     }
 
-    const note = pendingNote(pending);
+    const note = pendingNote(stuck, held);
     const scanned = readFileSync(join(workdir, "scan-summary.md"), "utf8");
     const summary = note ? `${scanned.trimEnd()}\n\n${note}` : scanned;
     run("git", ["config", "user.name", auth.name], inRepo);
@@ -286,12 +322,24 @@ async function main(): Promise<void> {
       fetch: github,
     });
     console.log(`${pr.action} pull request #${pr.number}: ${pr.url}`);
+    // only now, with their observations safe in the new one
+    for (const pull of stuck) {
+      await closePull(gh, pull.number);
+      console.log(`closed #${pull.number}: #${pr.number} carries its observations`);
+    }
+    if (auth.login) {
+      const deadline = Math.min(Date.now() + MERGE_WAIT_MS, now.getTime() + RUN_LIMIT_MS);
+      // the pull request is up; a failure here leaves it to the next run
+      await mergeWhenReady(gh, pr.number, auth.login, { deadline }).catch((error) =>
+        console.warn(`#${pr.number}: left open: ${describeError(error)}`),
+      );
+    }
   } catch (error) {
     console.error(safe(describeError(error)));
-    process.exit(1);
+    process.exitCode = 1;
   } finally {
     if (!process.env.SCANNER_WORKDIR) rmSync(workdir, { recursive: true, force: true });
   }
 }
 
-main();
+main().then(() => process.exit());

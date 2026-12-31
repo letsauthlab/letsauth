@@ -37,6 +37,8 @@ export interface CheckResult {
   observedAt?: string;
   /** The strategy that decided (`checks.ts`); absent on a recorded report. */
   via?: string;
+  /** `unknown` because a request failed on the way (spec 027); absent on a recorded report. */
+  unreached?: true;
 }
 
 export interface Discovered {
@@ -222,6 +224,7 @@ export async function scan(
       evidence: outcome.evidence,
       observedAt: now,
       via: outcome.via,
+      ...(outcome.unreached ? { unreached: true as const } : {}),
     };
   });
   const observations: Observation[] = target.serverId

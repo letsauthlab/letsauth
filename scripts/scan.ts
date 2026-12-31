@@ -9,6 +9,8 @@
  *   --summary <file>                      write the run summary (Markdown) to a file
  *   --json                                print the report(s) as JSON instead of text
  *   --timeout <ms>                        per-request timeout (default 10000)
+ *   --second-look <ms>                    pause before a server that could not be reached is
+ *                                         tried once more (default 60000 with --all, else 5000)
  *
  * Exit 0 on success, 1 when a URL is refused or a scan throws.
  */
@@ -27,9 +29,10 @@ import {
   type RunResult,
   summarise,
   toAppend,
+  unreachedNote,
 } from "../src/scanner/observations";
-import type { AsCacheEntry } from "../src/scanner/probe";
 import { type Report, scan, stamp } from "../src/scanner/report";
+import { scanTargets } from "../src/scanner/run";
 import { SCANNER_ID } from "../src/scanner/version";
 import type { Server } from "../src/schema";
 
@@ -40,6 +43,7 @@ interface Args {
   json: boolean;
   summary?: string;
   timeoutMs: number;
+  secondLookMs?: number;
 }
 
 function parseArgs(argv: string[]): Args {
@@ -51,6 +55,7 @@ function parseArgs(argv: string[]): Args {
     else if (a === "--json") args.json = true;
     else if (a === "--summary") args.summary = argv[++i];
     else if (a === "--timeout") args.timeoutMs = Number(argv[++i]);
+    else if (a === "--second-look") args.secondLookMs = Number(argv[++i]);
     else if (a.startsWith("--")) throw new Error(`unknown flag ${a}`);
     else args.targets.push(a);
   }
@@ -100,7 +105,6 @@ async function main(): Promise<number> {
   const revision = currentRevision(data);
   const now = stamp();
   const fetcher = nodeFetcher({ timeoutMs: args.timeoutMs, guard: guardUrl });
-  const asCache = new Map<string, AsCacheEntry>();
 
   const targets: { id?: string; name: string; url: string; server?: Server }[] = [];
   if (args.all) {
@@ -125,60 +129,64 @@ async function main(): Promise<number> {
   const results: RunResult[] = [];
   const reports: Report[] = [];
   let failed = false;
-  for (const target of targets) {
+  const finish = (target: (typeof targets)[number], report: Report | Error): void => {
     const result: RunResult = {
       server: { id: target.id ?? "", name: target.name, url: target.url },
       appended: [],
     };
-    const guarded = await guardUrl(target.url);
-    if (!guarded.ok) {
-      result.error = guarded.reason;
+    results.push(result);
+    if (report instanceof Error) {
+      result.error = report.message;
       failed = true;
-      if (!args.json) console.error(`${target.url}: refused: ${guarded.reason}`);
-    } else {
-      try {
-        const report = await scan({ url: guarded.url, serverId: target.id }, data, {
-          fetcher,
-          guard: guardUrl,
-          now,
-          asCache,
-        });
-        result.report = report;
-        reports.push(report);
-        if (target.server) result.authNote = authNote(report, target.server);
-        if (target.id) {
-          result.appended = toAppend(report, data);
-          result.held = heldCells(report, data);
-          if (args.write && result.appended.length > 0) {
-            appendObservations(
-              join(DATA_ROOT, "observations", `${target.id}.yaml`),
-              result.appended,
-            );
-          }
-        }
-        if (!args.json) {
-          printReport(report);
-          if (target.id) {
-            console.log(
-              `${args.write ? "appended" : "would append"} ${result.appended.length} observation(s) to data/observations/${target.id}.yaml`,
-            );
-            if (result.authNote) console.log(result.authNote);
-            for (const h of result.held ?? []) {
-              console.log(
-                `held by hand: ${h.feature} stays ${h.status} (${h.method}, ${h.observedBy}); the scan saw ${h.scanStatus}`,
-              );
-            }
-          }
-          console.log("");
-        }
-      } catch (err) {
-        result.error = (err as Error).message;
-        failed = true;
-        if (!args.json) console.error(`${target.url}: ${result.error}`);
+      if (!args.json) console.error(`${target.url}: ${result.error}`);
+      return;
+    }
+    result.report = report;
+    reports.push(report);
+    if (target.server) result.authNote = authNote(report, target.server);
+    if (target.id) {
+      result.appended = toAppend(report, data);
+      result.held = heldCells(report, data);
+      if (args.write && result.appended.length > 0) {
+        appendObservations(join(DATA_ROOT, "observations", `${target.id}.yaml`), result.appended);
       }
     }
-    results.push(result);
-  }
+    if (args.json) return;
+    printReport(report);
+    if (target.id) {
+      console.log(
+        `${args.write ? "appended" : "would append"} ${result.appended.length} observation(s) to data/observations/${target.id}.yaml`,
+      );
+      const unreached = unreachedNote(report, result.appended);
+      if (unreached) console.log(unreached);
+      if (result.authNote) console.log(result.authNote);
+      for (const h of result.held ?? []) {
+        console.log(
+          `held by hand: ${h.feature} stays ${h.status} (${h.method}, ${h.observedBy}); the scan saw ${h.scanStatus}`,
+        );
+      }
+    }
+    console.log("");
+  };
+
+  await scanTargets(targets, {
+    scan: async (target, asCache) => {
+      const guarded = await guardUrl(target.url);
+      if (!guarded.ok) throw new Error(`refused: ${guarded.reason}`);
+      return scan({ url: guarded.url, serverId: target.id }, data, {
+        fetcher,
+        guard: guardUrl,
+        now,
+        asCache,
+      });
+    },
+    done: finish,
+    pauseMs: args.secondLookMs ?? (args.all ? 60_000 : 5_000),
+  });
+
+  // the second looks finish last; the summary lists the servers in the atlas's order
+  const order = new Map(targets.map((t, i) => [t.url, i]));
+  results.sort((a, b) => (order.get(a.server.url) ?? 0) - (order.get(b.server.url) ?? 0));
 
   if (args.json) console.log(JSON.stringify(reports.length === 1 ? reports[0] : reports, null, 2));
   const summary = summarise(
