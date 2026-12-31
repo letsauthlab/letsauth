@@ -1,8 +1,12 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { getDataset } from "../../src/lib/data";
 import { requestLadder, scannerIndex, unscannedFeatures } from "../../src/lib/scanner";
 import { SUMMARY_RULE } from "../../src/scanner/summary";
-import { expectEndStateUnderReducedMotion, expectNoSeriousA11yViolations } from "./helpers";
+import {
+  expectEndStateUnderReducedMotion,
+  expectNoSeriousA11yViolations,
+  hideNightlyData,
+} from "./helpers";
 
 const data = getDataset();
 const views = scannerIndex(data);
@@ -10,19 +14,6 @@ const scanned = views.find((v) => v.scanned);
 const unscanned = views.find((v) => !v.scanned);
 const first = views[0];
 if (!first) throw new Error("the seed data needs at least one listed server");
-
-/**
- * Screenshots guard the design, not the nightly data: blank what each scanner pull request
- * changes (counts, dates, statuses) so those pull requests do not need new baselines.
- */
-async function hideNightlyData(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    for (const el of document.querySelectorAll<HTMLElement>("[data-nightly]")) {
-      el.textContent = "0";
-      el.classList.remove("muted");
-    }
-  });
-}
 
 test.describe("scanner index (US2)", () => {
   test("has no list of its own and points at the atlas where the results show (FR-010)", async ({

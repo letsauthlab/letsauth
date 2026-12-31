@@ -119,25 +119,25 @@ const classes = [
           <dl class="facts" aria-label="This server's row at a glance">
             <div>
               <dt>Supported</dt>
-              <dd>{tally.supported}</dd>
+              <dd data-nightly>{tally.supported}</dd>
             </div>
             {tally.partial > 0 && (
               <div>
                 <dt>Partial</dt>
-                <dd>{tally.partial}</dd>
+                <dd data-nightly>{tally.partial}</dd>
               </div>
             )}
             <div>
               <dt>Unsupported</dt>
-              <dd>{tally.unsupported}</dd>
+              <dd data-nightly>{tally.unsupported}</dd>
             </div>
             <div>
               <dt>Unknown, recorded</dt>
-              <dd>{tally.unknown}</dd>
+              <dd data-nightly>{tally.unknown}</dd>
             </div>
             <div>
               <dt>Not observed yet</dt>
-              <dd>{tally.unobserved}</dd>
+              <dd data-nightly>{tally.unobserved}</dd>
             </div>
           </dl>
         )

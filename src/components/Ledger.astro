@@ -130,7 +130,7 @@ for (const [day, list] of changesByDay(changes)) {
                 </p>
                 <div class="change__evidence">
                   <p>
-                    {METHOD_LABEL[c.observation.method]} · observed {c.history.length} times
+                    {METHOD_LABEL[c.observation.method]} · observed <span data-nightly>{c.history.length}</span> times
                     {url && (
                       <>
                         {" · "}
@@ -143,7 +143,7 @@ for (const [day, list] of changesByDay(changes)) {
                   {rest && <p class="change__note">{clip(rest)}</p>}
                   {earlier.length > 0 && (
                     <details>
-                      <summary>{plural(earlier.length, "earlier observation")}</summary>
+                      <summary data-nightly>{plural(earlier.length, "earlier observation")}</summary>
                       <ol role="list">
                         {earlier.map((o) => (
                           <li>

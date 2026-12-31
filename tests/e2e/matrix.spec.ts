@@ -4,7 +4,11 @@ import { ACCESS_ORDER, AUTH_ORDER, accessOf, authOf, countBy } from "../../src/l
 import { getDataset } from "../../src/lib/data";
 import { METHOD_LABEL } from "../../src/lib/labels";
 import { latestScan } from "../../src/lib/scanner";
-import { expectEndStateUnderReducedMotion, expectNoSeriousA11yViolations } from "./helpers";
+import {
+  expectEndStateUnderReducedMotion,
+  expectNoSeriousA11yViolations,
+  hideNightlyData,
+} from "./helpers";
 
 const data = getDataset();
 const revision = currentRevision(data);
@@ -323,6 +327,7 @@ test.describe("matrix page (US1)", () => {
   test("looks right", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator("#matrix[data-enhanced]")).toBeAttached();
+    await hideNightlyData(page);
     await expect(page).toHaveScreenshot("matrix.png", {
       mask: [page.locator("#matrix a.scan-link")],
     });

@@ -7,7 +7,7 @@ import {
   matrixRows,
 } from "../../src/lib/atlas";
 import { getDataset } from "../../src/lib/data";
-import { expectNoSeriousA11yViolations } from "./helpers";
+import { expectNoSeriousA11yViolations, hideNightlyData } from "./helpers";
 
 const data = getDataset();
 const revision = currentRevision(data);
@@ -69,6 +69,7 @@ test.describe("feature page (US3)", () => {
   test("has no serious accessibility violations and looks right", async ({ page }) => {
     await page.goto(`/mcp/features/${feature.id}/`);
     await expectNoSeriousA11yViolations(page);
+    await hideNightlyData(page);
     await expect(page).toHaveScreenshot("feature.png");
   });
 });

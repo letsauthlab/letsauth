@@ -15,6 +15,22 @@ export async function expectNoSeriousA11yViolations(page: Page) {
 }
 
 /**
+ * Screenshots guard the design, not the nightly data: before one, blank what a scanner pull
+ * request changes, so those pull requests never need new baselines. That is every
+ * `[data-nightly]` text and the matrix field behind a page's head.
+ */
+export async function hideNightlyData(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll<HTMLElement>("[data-nightly]")) {
+      el.textContent = "0";
+      el.classList.remove("muted");
+    }
+    for (const el of document.querySelectorAll<SVGElement>(".matrix-field"))
+      el.style.visibility = "hidden";
+  });
+}
+
+/**
  * Asserts that, with reduced motion requested, the element is visible and already in its end
  * state: no animation or transition on it or inside it is running (plan 016, section 3.5).
  * When a page is already open, it is reloaded so it loads under reduced motion from the start.
