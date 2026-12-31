@@ -1,0 +1,54 @@
+import { isTransient } from "./fetch";
+import type { AsCacheEntry } from "./probe";
+import type { Report } from "./report";
+
+/**
+ * The order of a run (spec 027): every target once, then one second look, after a pause, at the
+ * targets where a request failed on the way (no connection, a timeout, 429 or 5xx) and left a
+ * cell undecided. One more look is the whole retry: a server is asked at most twice a night.
+ */
+
+/** A scan that could not judge a cell because a request failed on the way. */
+export const cutShort = (report: Report): boolean => report.checks.some((c) => c.unreached);
+
+/** The hosts that could not be reached, with the reason: `accounts.example.com (ECONNRESET)`. */
+export function unreachedHosts(report: Report): string[] {
+  const out = new Map<string, string>();
+  for (const r of report.requests) {
+    if (isTransient(r)) out.set(new URL(r.url).host, r.detail ?? r.error ?? "failed");
+  }
+  return [...out].map(([host, why]) => `${host} (${why})`);
+}
+
+export interface RunOptions<T> {
+  /** One scan; throws when the target is refused. The cache is per round, so a failure is not reused. */
+  scan: (target: T, asCache: Map<string, AsCacheEntry>) => Promise<Report>;
+  /** Called once per target with its final report, or with the error that ended it. */
+  done: (target: T, result: Report | Error) => void;
+  /** The pause before the second look. */
+  pauseMs: number;
+  sleep?: (ms: number) => Promise<void>;
+}
+
+export async function scanTargets<T>(targets: readonly T[], options: RunOptions<T>): Promise<void> {
+  const sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const round = async (list: readonly T[], last: boolean): Promise<T[]> => {
+    const asCache = new Map<string, AsCacheEntry>();
+    const again: T[] = [];
+    for (const target of list) {
+      let result: Report | Error;
+      try {
+        result = await options.scan(target, asCache);
+      } catch (error) {
+        result = error instanceof Error ? error : new Error(String(error));
+      }
+      if (!last && !(result instanceof Error) && cutShort(result)) again.push(target);
+      else options.done(target, result);
+    }
+    return again;
+  };
+  const again = await round(targets, false);
+  if (again.length === 0) return;
+  await sleep(options.pauseMs);
+  await round(again, true);
+}

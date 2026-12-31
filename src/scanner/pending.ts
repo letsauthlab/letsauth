@@ -1,11 +1,9 @@
 /**
- * Pending scanner evidence (spec 018). Earlier scanner pull requests stay open until a person
- * merges them (spec 014), so `main` alone does not say what the scanner has already reported.
- * Before a nightly scan the run lays the observations of every open scanner pull request over
- * its clone of `main`, so the append rule compares with them too; after the scan it keeps only
- * what was appended on top of that overlay and puts it back onto `main`'s files. A run opens a
- * pull request only when it saw something that neither `main` nor a pending pull request
- * carries, and the pull request it opens carries only that.
+ * Pending scanner evidence (spec 018, 027). A scanner pull request that has not merged yet holds
+ * observations `main` does not show. Before a nightly scan the run lays them over its clone of
+ * `main`, so the append rule compares with them too. The entries of a pull request that could not
+ * merge stay in and move into the run's own pull request; those of one that waits for a person
+ * are taken back out after the scan, so nothing is repeated.
  *
  * The functions here are pure text in, text out; the git and GitHub side is in
  * scripts/scan-nightly.ts and `listPendingScannerPulls` (nightly.ts).

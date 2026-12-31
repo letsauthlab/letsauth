@@ -7,6 +7,7 @@ import type { Dataset } from "../lib/data";
 import { isScannerObservation, newestScannerObservation } from "../lib/scanner";
 import type { Observation, ObservationMethod, ObservationStatus, Server } from "../schema";
 import type { Report } from "./report";
+import { unreachedHosts } from "./run";
 import { OBSERVER } from "./version";
 
 /**
@@ -15,8 +16,17 @@ import { OBSERVER } from "./version";
  * older scanner version, or when status or evidence differ from what it sees now. A newer
  * manual or vendor-claim observation therefore stands until the scanner sees something new; when
  * such an observation disagrees with the scan, the cell is reported as held (`heldCells`).
+ * A cell that rests on a request that failed on the way (`unreached`, spec 027) shows no change
+ * of the server: it is written only when the scanner has no observation of it yet, or when it was
+ * judged from the very document the last one was.
  * Nothing is ever edited or removed; the file is only ever extended at its end.
  */
+
+/** Both were judged from one document: evidence starts with the URL that decided the status. */
+function sameDocument(before: Observation, now: Observation): boolean {
+  const source = (o: Observation) => o.evidence.split(" — ")[0];
+  return now.status !== "unknown" && source(before) === source(now);
+}
 
 /** The observations of a report that the append rule says to write. */
 export function toAppend(report: Report, data: Dataset): Observation[] {
@@ -25,12 +35,14 @@ export function toAppend(report: Report, data: Dataset): Observation[] {
   if (!data.servers.some((s) => s.id === serverId)) {
     throw new Error(`server "${serverId}" not found`);
   }
+  const unreached = new Set(report.checks.filter((c) => c.unreached).map((c) => c.feature));
   const out: Observation[] = [];
   for (const obs of report.observations) {
     if (!data.features.some((f) => f.id === obs.feature)) {
       throw new Error(`feature "${obs.feature}" not found`);
     }
     const mine = newestScannerObservation(data, serverId, obs.feature, obs.revision.revision);
+    if (mine && unreached.has(obs.feature) && !sameDocument(mine, obs)) continue;
     if (
       !mine ||
       mine.observedBy !== OBSERVER ||
@@ -60,10 +72,11 @@ export function heldCells(report: Report, data: Dataset): HeldCell[] {
   if (!serverId) return [];
   const server = data.servers.find((s) => s.id === serverId);
   if (!server) throw new Error(`server "${serverId}" not found`);
-  const appended = new Set(toAppend(report, data).map((o) => o.feature));
+  const settled = new Set(toAppend(report, data).map((o) => o.feature));
+  for (const c of report.checks) if (c.unreached) settled.add(c.feature);
   const out: HeldCell[] = [];
   for (const obs of report.observations) {
-    if (appended.has(obs.feature)) continue;
+    if (settled.has(obs.feature)) continue;
     const feature = data.features.find((f) => f.id === obs.feature);
     if (!feature) throw new Error(`feature "${obs.feature}" not found`);
     const current = currentCell(
@@ -84,6 +97,18 @@ export function heldCells(report: Report, data: Dataset): HeldCell[] {
     }
   }
   return out;
+}
+
+/** One line for the maintainer when a scan could not reach a host, even at the second look. */
+export function unreachedNote(
+  report: Report,
+  appended: readonly Observation[],
+): string | undefined {
+  const written = new Set(appended.map((o) => o.feature));
+  const cells = report.checks.filter((c) => c.unreached);
+  if (cells.length === 0) return undefined;
+  const kept = cells.filter((c) => !written.has(c.feature)).length;
+  return `could not reach ${unreachedHosts(report).join(", ")}; ${plural(kept, "cell")} left as last observed`;
 }
 
 /** Appends entries to a `data/observations/<server>.yaml` list; creates the file when missing. */
@@ -140,7 +165,7 @@ export function summarise(results: RunResult[], startedAt: string, revisionId: s
   );
   lines.push("");
   lines.push(
-    `${plural(appended, "observation")} appended by \`${OBSERVER}\`. Only public metadata was read: the well-known documents, and the challenge the endpoint returns to an unauthenticated request without a JSON-RPC message (a GET, then an empty POST when the GET was routed elsewhere; status and headers only, no body read); every evidence field starts with the URL that decided the status. Cells that could not be judged are recorded as \`unknown\`, never as \`unsupported\`. A note names a listed URL that looks stale, or an endpoint whose answer does not sit with the server's stated auth class; fix the server file, not the observations. A cell whose newest observation is a person's and disagrees with the scan is left as it is and named under Notes: the scanner writes again only when what it sees changes.`,
+    `${plural(appended, "observation")} appended by \`${OBSERVER}\`. Only public metadata was read: the well-known documents, and the challenge the endpoint returns to an unauthenticated request without a JSON-RPC message (a GET, then an empty POST when the GET was routed elsewhere; status and headers only, no body read); every evidence field starts with the URL that decided the status. Cells that could not be judged are recorded as \`unknown\`, never as \`unsupported\`. A server that could not be reached was tried once more at the end of the run; its cells stay as last observed, and Notes names the host and the error. A note names a listed URL that looks stale, or an endpoint whose answer does not sit with the server's stated auth class; fix the server file, not the observations. A cell whose newest observation is a person's and disagrees with the scan is left as it is and named under Notes: the scanner writes again only when what it sees changes.`,
   );
   lines.push("");
   lines.push("| Server | Scan summary | Appended | Could not judge | Notes |");
@@ -152,6 +177,8 @@ export function summarise(results: RunResult[], startedAt: string, revisionId: s
     const notes: string[] = [];
     if (r.error) notes.push(`error: ${r.error}`);
     else if (r.report?.discovered?.endpointNote) notes.push(r.report.discovered.endpointNote);
+    const unreached = r.report && unreachedNote(r.report, r.appended);
+    if (unreached) notes.push(unreached);
     if (r.authNote) notes.push(r.authNote);
     for (const h of r.held ?? []) {
       notes.push(

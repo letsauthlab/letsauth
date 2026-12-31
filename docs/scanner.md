@@ -49,7 +49,9 @@ Every status is decided by the table in `specs/004-scanner/data-model.md` (the c
 in `specs/008-discovery-challenge/data-model.md`). A document that could
 not be fetched (timeout, connection, TLS, 429, 5xx, refused redirect) makes every check that depends
 on it `unknown`; `unsupported` is written only when a document was fetched and the field is
-absent or wrong. `partial` is written only when some but not all authorization server endpoints
+absent or wrong. A server where a request failed on the way (no connection, a timeout, 429 or 5xx)
+is scanned once more, one minute after the last server of the run; that is the only retry (spec
+027). `partial` is written only when some but not all authorization server endpoints
 use HTTPS.
 
 ## Strategies: how a cell is decided
@@ -104,6 +106,10 @@ pnpm scan notion --json                   # the report as JSON (contracts/report
 `--write` appends only what the append rule says. The scanner compares with its own last
 observation of a cell, never with a person's: it writes when it has none, when its last one came
 from an older scanner version, or when the status or the evidence differ from what it sees now.
+A cell that rests on a request that failed on the way shows no change of the server: it is `unknown`
+for that reason, or judged from the next source in line. It is written only when the scanner has no
+observation of it, or when it was judged from the very document the last one was. Otherwise the cell
+keeps its last status and date, and the summary names the host and the error code.
 A newer `manual` or `vendor-claim` observation therefore stands until the scanner sees something
 new; when such an observation disagrees with the scan (Figma advertises a registration endpoint
 that only admits allowlisted client names, recorded by hand as `partial`), the run summary names
@@ -116,28 +122,29 @@ request with the result like any other data change.
 A Scaleway Serverless Job runs `pnpm scan:nightly` (`scripts/scan-nightly.ts`) every night at
 03:17 UTC from the image `Dockerfile` builds. One run:
 
-1. shallow-clones `main` with the job's GitHub token and installs dependencies;
-2. reads every open scanner pull request (a `scanner/` branch of this repository against `main`)
-   and lays the observations it adds over the clone, oldest first, so the append rule compares
-   with pending evidence as well as with `main` (spec 018);
+1. goes through the open scanner pull requests (a `scanner/` branch of this repository against
+   `main`), oldest first, and merges each one that is ready (see
+   [How a scanner pull request merges](#how-a-scanner-pull-request-merges));
+2. shallow-clones `main` with the job's GitHub token, installs dependencies and lays the
+   observations of the pull requests still open over the clone, so the append rule compares with
+   pending evidence as well as with `main` (spec 018);
 3. runs `pnpm scan --all --write --summary scan-summary.md` over every listed server that is not
    withdrawn, has an HTTP transport and whose `auth` class is not `api-key` or `none` (a server
-   that fails is recorded as `unknown`; one whose class is not yet stated is scanned, and the
+   that fails does not stop the run; one whose class is not yet stated is scanned, and the
    summary says what its endpoint's answer suggests);
-4. takes the pending overlay back out, so each file is `main`'s text followed only by what this
-   scan appended;
+4. takes the observations of *held* pull requests back out, so each file is `main`'s text, then the
+   observations of the *stuck* ones, then what this scan appended;
 5. runs `pnpm validate:data` and `pnpm check:append-only`; a failure aborts the run and nothing
    is pushed;
-6. when nothing under `data/observations/` changed, logs "nothing to append" (or "nothing new
-   beyond main and N pending scanner pull requests") and stops: a night that saw nothing new
-   opens no pull request;
+6. when the scan appended nothing, logs "nothing to append" (or "nothing new beyond main and N open
+   scanner pull requests") and stops: a night that saw nothing new opens no pull request, unless
+   it replaces a stuck one that conflicts, or several stuck ones;
 7. otherwise commits to a new branch `scanner/<date>-<hhmm>` (UTC), pushes it, and opens one pull
    request `Scanner: <date> <hh:mm> UTC` whose description is the run summary (per server the
    scan summary, the cells appended and the checks that could not be judged) and names the
-   pending pull requests it was compared with;
-8. keeps earlier scanner pull requests and branches open (spec 014). A new pull request carries
-   only what none of them does, so each needs its own review. Merge them in chronological order,
-   resolving append-only list conflicts by retaining both runs.
+   earlier pull requests it replaces or was compared with; then it closes the ones it replaces;
+8. waits for CI and the review of that pull request, up to 15 minutes, and merges it when both
+   passed. If they are not done by then, the next run merges it in step 1.
 
 The token never appears in a command line, a remote URL or a log: git reads the auth header from
 `GIT_CONFIG_*` environment variables, pnpm and the scanner run without it, every child process's
@@ -147,7 +154,33 @@ reach a log or a chat, revoke it on GitHub (the App's private key, or the person
 replace the secret in Scaleway.
 
 The pull request is opened by the scanner's own identity, so CI runs on it like on any other.
-Nothing is merged without review. `specs/004-scanner/contracts/job.md` is the contract.
+Nothing is merged without review and passing CI. `specs/004-scanner/contracts/job.md` is the
+contract.
+
+### How a scanner pull request merges
+
+The nightly job merges it itself (`src/scanner/merge.ts`, spec 027), because a merge by a GitHub
+workflow's own token would not start the deployment. For each pull request it logs one of:
+
+| Verdict | When | What happens |
+|---|---|---|
+| merge | The scanner's App opened it, it only adds observations, CI passed, and the agentic review or a maintainer approved its last commit | Squash-merged |
+| stuck | It conflicts with `main`, CI failed or never started, or nothing approved it because the review did not run | The next pull request carries its observations, and it is closed |
+| held | The review or a person did not approve, or it contains anything else | Left alone until a maintainer merges or closes it |
+| wait | CI or the review still runs | The job asks again, and the next night if it has to |
+
+An approval counts only from the agentic review or from an owner, member or collaborator, because
+on a public repository anyone can submit one. An objection counts from anyone.
+
+**To stop a scanner pull request from merging**, submit a review with *Request changes* or
+*Comment*, or convert it to a draft. **To stop all merging**, pause the job in Scaleway.
+
+**When none merges**, read the job's log: each open pull request has a line `#N: left open: <reason>`.
+For `no review approved it (the agentic review: failure)`, open the failed *Scanner review* run on
+the Actions tab. A 401 means that the secret `ANTHROPIC_API_KEY` is no longer valid: replace it,
+then use *Re-run failed jobs* on that run. The next night merges the pull request. For
+`listing workflow runs: HTTP 403`, give the scanner's App the permission *Actions: Read-only*; a public
+repository should not need it.
 
 **Environment of the job**: `SCANNER_REPO` (`letsauthlab/letsauth`), `SCANNER_BASE` (`main`), and
 the scanner's credentials, which live in the job definition on Scaleway, never in the image or
@@ -182,15 +215,15 @@ To rotate, generate a new private key on the App's page, replace the secret, del
 
 **The agentic review.** `.github/workflows/scanner-review.md` is a GitHub Agentic Workflow
 (gh-aw, spec 018), compiled by `gh aw compile` to `scanner-review.lock.yml`; edit the Markdown,
-recompile, commit both. It runs on every scanner pull request (opened by
+recompile with the version the lock's first line names, commit both. It runs on every scanner pull request (opened by
 `letsauth-scanner[bot]` from a `scanner/` branch, touching `data/observations/`). A shell step
 first fails the run when the pull request changes anything else or removes a line. The agent
 then checks each appended entry against the decision table and the evidence format and submits
 one review: *Approve* when every entry holds, *Comment* with line comments when one does not. It
 names cells that moved from supported to unsupported or unknown in either case. It never requests
 changes and never merges, and it has no web access: it does not open the evidence URLs, because
-the scan never runs on GitHub. Its approval is a review like a person's; whether that is enough
-to merge is up to the branch rules on `main`.
+the scan never runs on GitHub. With passing CI its approval is enough for the nightly job to merge
+the pull request.
 
 Set up once, by the owner: the repository secret `ANTHROPIC_API_KEY` (the agent's engine), and
 Settings → Actions → General → *Allow GitHub Actions to create and approve pull requests*, without
@@ -198,7 +231,7 @@ which the approving review is refused. The approval comes from `github-actions[b
 the scanner's App, so GitHub's rule that an author cannot approve their own pull request does not
 apply.
 
-**Reviewing a scanner pull request.** Open each evidence URL in the diff; it is the metadata
+**Reviewing a scanner pull request** that is held. Open each evidence URL in the diff; it is the metadata
 document that decided the status. `unknown` means the scanner could not tell (the evidence names
 the failure), not that the feature is missing. A wrong status is never fixed by editing the
 entry: fix the check in `src/scanner/checks.ts`, bump `SCANNER_VERSION`, and the next run

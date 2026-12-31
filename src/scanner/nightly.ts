@@ -1,8 +1,8 @@
 /**
  * The nightly run's GitHub side: open one pull request for the branch the run pushed, or update
- * the open one for that branch. Everything else the nightly job does (clone, scan, validate,
- * commit, push) is plain git and pnpm in scripts/scan-nightly.ts; this module is the part worth
- * testing without a network, so `fetch` is injected.
+ * the open one for that branch (merging is in merge.ts). Everything else the nightly job does
+ * (clone, scan, validate, commit, push) is plain git and pnpm in scripts/scan-nightly.ts; this
+ * module is the part worth testing without a network, so `fetch` is injected.
  */
 
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
@@ -36,7 +36,7 @@ interface PullRequestJson {
   html_url: string;
 }
 
-function headers(token: string): Record<string, string> {
+export function headers(token: string): Record<string, string> {
   return {
     Authorization: `Bearer ${token}`,
     Accept: "application/vnd.github+json",
@@ -46,7 +46,7 @@ function headers(token: string): Record<string, string> {
   };
 }
 
-async function expectOk(response: Response, what: string): Promise<unknown> {
+export async function expectOk(response: Response, what: string): Promise<unknown> {
   if (!response.ok) {
     const text = await response.text().catch(() => "");
     throw new Error(`${what}: HTTP ${response.status}${text ? ` ${text.slice(0, 300)}` : ""}`);
@@ -151,12 +151,30 @@ export async function listPendingScannerPulls(options: {
   return out.sort((a, b) => a.number - b.number);
 }
 
-/** The paragraph a run adds to its pull request when it compared with pending ones. */
-export function pendingNote(pending: readonly PendingPull[]): string {
-  if (pending.length === 0) return "";
-  const refs = pending.map((p) => `#${p.number}`);
-  const list = refs.length === 1 ? refs[0] : `${refs.slice(0, -1).join(", ")} and ${refs.at(-1)}`;
-  return `Compared with \`main\` and the observations still pending in ${list}: this pull request carries only what none of them does, and does not replace them. Review and merge them in order; an append-only conflict is resolved by keeping both sides.\n`;
+const listed = (pulls: readonly PendingPull[]): string => {
+  const refs = pulls.map((p) => `#${p.number}`);
+  return refs.length === 1 ? `${refs[0]}` : `${refs.slice(0, -1).join(", ")} and ${refs.at(-1)}`;
+};
+
+/**
+ * What a pull request says about the scanner pull requests still open when it was made (spec
+ * 027): it carries the observations of the `carried` ones and replaces them; the `held` ones wait
+ * for a person, and it only compared with them.
+ */
+export function pendingNote(
+  carried: readonly PendingPull[],
+  held: readonly PendingPull[] = [],
+): string {
+  const lines: string[] = [];
+  if (carried.length > 0)
+    lines.push(
+      `Also carries, unchanged, the observations of ${listed(carried)}, which could not merge; this pull request replaces ${carried.length === 1 ? "it" : "them"}.`,
+    );
+  if (held.length > 0)
+    lines.push(
+      `Compared with the observations of ${listed(held)}, which ${held.length === 1 ? "waits" : "wait"} for a maintainer; nothing here repeats or replaces them.`,
+    );
+  return lines.length > 0 ? `${lines.join("\n\n")}\n` : "";
 }
 
 /**

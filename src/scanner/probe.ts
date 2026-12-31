@@ -1,6 +1,12 @@
 import { type Challenge, parseChallenge } from "./challenge";
 import { ENDPOINT_LADDER, endpointNote } from "./discovery";
-import type { FetchError, Fetcher, FetchMethod, FetchResult } from "./fetch";
+import {
+  type FetchError,
+  type Fetcher,
+  type FetchMethod,
+  type FetchResult,
+  isTransient,
+} from "./fetch";
 import type { Guard } from "./guard";
 import { wellKnownAsUrls, wellKnownPrmUrls } from "./urls";
 
@@ -183,7 +189,7 @@ async function probeAs(issuer: string, options: ProbeOptions): Promise<AsCacheEn
         url: issuer,
         status: null,
         ok: false,
-        error: "refused",
+        error: g.unresolved ? "connection" : "refused",
         detail: g.reason,
       };
       requests.push(last);
@@ -232,8 +238,14 @@ async function probeAs(issuer: string, options: ProbeOptions): Promise<AsCacheEn
   return entry;
 }
 
-function refusedRecord(url: string, detail: string): RequestRecord {
-  return { url, status: null, ok: false, error: "refused", detail };
+function refusedRecord(url: string, refusal: { reason: string; unresolved?: true }): RequestRecord {
+  return {
+    url,
+    status: null,
+    ok: false,
+    error: refusal.unresolved ? "connection" : "refused",
+    detail: refusal.reason,
+  };
 }
 
 function prmInfoOf(result: FetchResult, location: PrmLocation): PrmInfo | undefined {
@@ -337,7 +349,7 @@ export async function probe(target: string, options: ProbeOptions): Promise<Prob
       const g = await options.guard(pointer);
       if (!g.ok) {
         allowed = false;
-        const last = refusedRecord(pointer, g.reason);
+        const last = refusedRecord(pointer, g);
         requests.push(last);
         out.pointerOutcome = "error";
         out.pointerLast = last;
@@ -365,6 +377,10 @@ export async function probe(target: string, options: ProbeOptions): Promise<Prob
       out.prmOutcome = "error";
     }
     out.prmLast = out.pointerLast;
+  } else if (!out.prm && out.prmOutcome === "absent" && isTransient(out.challengeLast)) {
+    // the endpoint could not say where its metadata is, so nothing shows that there is none
+    out.prmOutcome = "error";
+    out.prmLast = out.challengeLast;
   }
 
   // 4. the first authorization server the PRM names

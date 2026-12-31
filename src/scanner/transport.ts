@@ -3,6 +3,14 @@ import { isIP, type LookupFunction } from "node:net";
 import { Readable } from "node:stream";
 import { defaultResolver, guardUrl, type Resolver } from "./guard";
 
+/**
+ * How long one address may take to accept the connection before the next one is tried. Node
+ * applies this only to hosts with several addresses and defaults to 250 ms, less than one lost
+ * packet costs (the first retransmission comes after a second), so such a host failed where a
+ * host with one address had the whole request timeout.
+ */
+export const ADDRESS_ATTEMPT_MS = 2_500;
+
 /** Resolve once per hop. The socket uses only these validated addresses, never a second lookup. */
 export async function pinnedRequest(
   input: string,
@@ -14,7 +22,10 @@ export async function pinnedRequest(
     addresses = await resolve(host);
     return addresses;
   });
-  if (!guarded.ok) throw Object.assign(new Error(guarded.reason), { code: "REFUSED" });
+  if (!guarded.ok)
+    throw Object.assign(new Error(guarded.reason), {
+      code: guarded.unresolved ? "UNRESOLVED" : "REFUSED",
+    });
   options.signal.throwIfAborted();
   const lookup: LookupFunction = (_host, opts, callback) => {
     const answers = addresses.map((address) => ({ address, family: isIP(address) }));
@@ -35,6 +46,8 @@ export async function pinnedRequest(
         headers: { ...options.headers, "Accept-Encoding": "identity" },
         agent: false,
         lookup,
+        // passed on to net.connect; the type of https.request does not list it
+        ...{ autoSelectFamilyAttemptTimeout: ADDRESS_ATTEMPT_MS },
       },
       (incoming) => {
         try {

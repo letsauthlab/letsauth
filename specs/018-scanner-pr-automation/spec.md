@@ -23,14 +23,15 @@ entries repeat each other, for two reasons:
 2. The pull request a run opens carries only what neither `main` nor a pending pull request
    carries. A run that found nothing new opens nothing.
 3. Earlier pull requests stay open and are not commented on or closed (014, criterion 2). The
-   new pull request names the pending ones it was compared with.
+   new pull request names the pending ones it was compared with. (Replaced by 027: ready ones
+   merge, and one that cannot merge is closed once the new pull request carries its observations.)
 4. Evidence for a field the specifications define as a set (`scopes_supported`,
    `code_challenge_methods_supported`) lists its values sorted, so a reordered set writes the same
    evidence. Lists whose order carries meaning (`authorization_servers`) are left as served.
 5. An agentic workflow (GitHub Agentic Workflows, `.github/workflows/scanner-review.md`) reviews
    each scanner pull request: it checks every appended entry against the decision table and the
    evidence format, and submits an approving review when all hold, a comment review otherwise.
-   It never requests changes, never merges, and never contacts a listed server or an evidence URL
+   It never requests changes, never merges (since 027 the nightly job merges what it approved), and never contacts a listed server or an evidence URL
    (constitution III: the scan runs only on Scaleway).
 6. A deterministic step before the agent fails the run when the pull request changes anything
    other than `data/observations/*.yaml` or removes a line, so such a pull request is never
