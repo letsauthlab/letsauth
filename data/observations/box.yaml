@@ -458,3 +458,43 @@
   observedAt: 2026-10-20T01:18:42Z
   observedBy: scanner@0.4.0
   evidence: https://api.box.com/.well-known/oauth-authorization-server — HTTP 200; all 3 endpoints use https
+- server: box
+  feature: mcp.prm
+  revision:
+    spec: mcp-authorization
+    revision: 2026-07-28
+  status: supported
+  method: passive-scan
+  observedAt: 2026-12-05T02:23:49Z
+  observedBy: scanner@0.4.0
+  evidence: "https://mcp.box.com/.well-known/oauth-protected-resource — HTTP 200; resource: https://mcp.box.com"
+- server: box
+  feature: mcp.prm.authorization-servers
+  revision:
+    spec: mcp-authorization
+    revision: 2026-07-28
+  status: supported
+  method: passive-scan
+  observedAt: 2026-12-05T02:23:49Z
+  observedBy: scanner@0.4.0
+  evidence: "https://mcp.box.com/.well-known/oauth-protected-resource — HTTP 200; authorization_servers: [https://api.box.com]"
+- server: box
+  feature: mcp.prm.well-known
+  revision:
+    spec: mcp-authorization
+    revision: 2026-07-28
+  status: supported
+  method: passive-scan
+  observedAt: 2026-12-05T02:23:49Z
+  observedBy: scanner@0.4.0
+  evidence: https://mcp.box.com/.well-known/oauth-protected-resource — HTTP 200; found at the root location
+- server: box
+  feature: mcp.as.issuer-match
+  revision:
+    spec: mcp-authorization
+    revision: 2026-07-28
+  status: supported
+  method: passive-scan
+  observedAt: 2026-12-05T02:23:49Z
+  observedBy: scanner@0.4.0
+  evidence: "https://api.box.com/.well-known/oauth-authorization-server — HTTP 200; issuer: https://api.box.com equals the issuer the PRM named"
