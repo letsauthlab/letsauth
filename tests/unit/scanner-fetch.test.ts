@@ -218,14 +218,15 @@ it("does not follow a redirect that robots.txt disallows (spec 028)", async () =
     new Response(null, { status: 302, headers: { Location: "/hidden?t=1" } }),
   );
   const answer = await nodeFetcher()(url, "json", (next) =>
-    next.includes("/hidden") ? 'robots.txt: "Disallow: /hidden" for *' : undefined,
+    next.includes("/hidden") ? 'robots.txt: "Disallow: /hidden" for letsauth-scanner' : undefined,
   );
   expect(answer).toEqual({
     url,
     kind: "error",
     status: 302,
     error: "redirect",
-    detail: 'not followed to https://mcp.example.com/hidden: robots.txt: "Disallow: /hidden" for *',
+    detail:
+      'not followed to https://mcp.example.com/hidden: robots.txt: "Disallow: /hidden" for letsauth-scanner',
     withheld: true,
   });
   expect(request).toHaveBeenCalledTimes(1);

@@ -19,6 +19,9 @@
 
 ## Decisions
 
+- **Only named groups count.** The reasons are in the spec. A file that cannot be read for good
+  names nobody, so the scan goes on; a file that cannot be read tonight may name the scanner, so it
+  waits.
 - **No dependency.** The rules fit in one small file, and matching must be safe on untrusted
   patterns: a pattern is split at `*` and searched from left to right, never turned into a regular
   expression.
@@ -35,7 +38,8 @@
 - **I. One model, many views**: no new entity and no new status.
 - **II. Every claim cites a revision**: unchanged.
 - **III. Neutral and passive**: one more public file per host, justified in the spec, and fewer
-  requests where an operator does not want them.
+  requests where an operator names the scanner. That a rule for `*` does not count is stated on the
+  scanner page.
 - **IV. Open, reviewed, append-only data**: unchanged. The reason for `unknown` is in the evidence.
 - **V. Accessible and within budget**: text on one page; no script, no new component.
 - **VI. Agent-legible repository**: the review's instructions name the new evidence.

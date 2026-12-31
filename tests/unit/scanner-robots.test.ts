@@ -45,23 +45,21 @@ describe("which group applies (RFC 9309 §2.2.1)", () => {
     expect(may(text, "/qux")).toBe(true);
   });
 
-  it("falls back to the group for * only when none names the token", () => {
-    const text = lines(
-      "user-agent: *",
-      "disallow: /foo",
-      "disallow: /bar",
-      "",
-      "user-agent: BazBot",
-      "disallow: /baz",
-    );
-    expect(may(text, "/foo")).toBe(false);
-    expect(may(text, "/baz")).toBe(true);
+  it("leaves out the group for *, which names nobody (spec 028)", () => {
+    const text = lines("user-agent: *", "disallow: /", "", "user-agent: BazBot", "disallow: /baz");
+    expect(may(text, "/foo")).toBe(true);
     expect(may(text, "/foo", "BazBot")).toBe(true);
     expect(may(text, "/baz", "BazBot")).toBe(false);
+    // a group for everyone that also names the token is meant for it
+    for (const both of [
+      ["User-agent: *", "User-agent: ExampleBot"],
+      ["User-agent: ExampleBot", "User-agent: *"],
+    ])
+      expect(may(lines(...both, "Disallow: /"), "/mcp")).toBe(false);
   });
 
   it("lets a group without rules allow everything", () => {
-    const text = lines("User-agent: *", "Disallow: /", "User-agent: ExampleBot");
+    const text = lines("User-agent: OtherBot", "Disallow: /", "User-agent: ExampleBot");
     expect(may(text, "/mcp")).toBe(true);
     expect(may(text, "/mcp", "OtherBot")).toBe(false);
   });
@@ -110,11 +108,11 @@ describe("which rule decides (RFC 9309 §2.2.2)", () => {
       ["Allow: /mcp", "Disallow: /mcp"],
       ["Disallow: /mcp", "Allow: /mcp"],
     ])
-      expect(may(lines("User-agent: *", ...rules), "/mcp")).toBe(true);
+      expect(may(lines("User-agent: ExampleBot", ...rules), "/mcp")).toBe(true);
   });
 
   it("matches from the start of the path, case-sensitively, and includes the query", () => {
-    const text = lines("User-agent: *", "Disallow: /mcp?full");
+    const text = lines("User-agent: ExampleBot", "Disallow: /mcp?full");
     expect(may(text, "/mcp?full=1")).toBe(false);
     expect(may(text, "/mcp")).toBe(true);
     expect(may(text, "/MCP?full=1")).toBe(true);
@@ -122,8 +120,8 @@ describe("which rule decides (RFC 9309 §2.2.2)", () => {
   });
 
   it("takes an empty Disallow for no rule and always allows /robots.txt", () => {
-    expect(may(lines("User-agent: *", "Disallow:"), "/mcp")).toBe(true);
-    expect(may(lines("User-agent: *", "Disallow: /"), "/robots.txt")).toBe(true);
+    expect(may(lines("User-agent: ExampleBot", "Disallow:"), "/mcp")).toBe(true);
+    expect(may(lines("User-agent: ExampleBot", "Disallow: /"), "/robots.txt")).toBe(true);
   });
 
   it.each([
@@ -134,7 +132,7 @@ describe("which rule decides (RFC 9309 §2.2.2)", () => {
     ["/foo/bar/%62%61%7A", "/foo/bar/baz"],
     ["/foo/bar/baz", "/foo/bar/%62%61%7A"],
   ])("compares one spelling of a path: %s and %s (figure 4)", (pattern, path) => {
-    expect(may(lines("User-agent: *", `Disallow: ${pattern}`), path)).toBe(false);
+    expect(may(lines("User-agent: ExampleBot", `Disallow: ${pattern}`), path)).toBe(false);
   });
 });
 
@@ -155,11 +153,16 @@ describe("special characters (RFC 9309 §2.2.3)", () => {
     ["/path/foo-%24", "/path/foo-$", false],
     ["/a$b", "/a$b", false],
   ])("%s against %s", (pattern, path, allowed) => {
-    expect(may(lines("User-agent: *", `Disallow: ${pattern}`), path)).toBe(allowed);
+    expect(may(lines("User-agent: ExampleBot", `Disallow: ${pattern}`), path)).toBe(allowed);
   });
 
   it("drops comments", () => {
-    const text = lines("# all", "User-agent: * # everyone", "Disallow: /mcp # not here", "#x: y");
+    const text = lines(
+      "# all",
+      "User-agent: ExampleBot # you",
+      "Disallow: /mcp # not here",
+      "#x: y",
+    );
     expect(may(text, "/mcp")).toBe(false);
     expect(may(text, "/other")).toBe(true);
   });
@@ -167,14 +170,21 @@ describe("special characters (RFC 9309 §2.2.3)", () => {
   it("stays fast on 512 KiB of hostile rules and the longest URL the scanner opens", async () => {
     const long = `https://www.example.com/${"a".repeat(100_000)}`;
     expect(await guardUrl(long, async () => ["93.184.216.34"])).toMatchObject({ ok: false });
-    const rule = parseRobots(lines("User-agent: *", ...Array(40_000).fill("Disallow:*ab")));
+    const rule = parseRobots(
+      lines("User-agent: ExampleBot", ...Array(40_000).fill("Disallow:*ab")),
+      "ExampleBot",
+    );
+    expect(rule).toHaveLength(40_000);
     const start = performance.now();
     expect(disallowedBy(rule, long.slice(0, MAX_URL))).toBeUndefined();
     expect(performance.now() - start).toBeLessThan(2_000);
   });
 
   it("stays fast on a hostile pattern", () => {
-    const text = lines("User-agent: *", ...Array(200).fill(`Disallow: /${"*a".repeat(2_000)}b`));
+    const text = lines(
+      "User-agent: ExampleBot",
+      ...Array(200).fill(`Disallow: /${"*a".repeat(2_000)}b`),
+    );
     const start = performance.now();
     expect(may(text, `/${"a".repeat(4_000)}`)).toBe(true);
     expect(performance.now() - start).toBeLessThan(2_000);
@@ -183,7 +193,7 @@ describe("special characters (RFC 9309 §2.2.3)", () => {
 
 describe("the RFC's simple example (§5.1)", () => {
   const text = lines(
-    "            User-Agent: *",
+    "            User-Agent: anybot", // `*` in the RFC
     "            Disallow: *.gif$",
     "            Disallow: /example/",
     "            Allow: /publications/",
@@ -246,7 +256,9 @@ const load = (name: string) =>
     readFileSync(resolve(__dirname, `../fixtures/scanner/${name}.json`), "utf8"),
   ) as Fixture;
 
-const rules = (...all: string[]): FixtureResponse => ({ body: lines("User-agent: *", ...all) });
+const rules = (...all: string[]): FixtureResponse => ({
+  body: lines(`User-agent: ${SCANNER_NAME}`, ...all),
+});
 
 /** One scan of a recorded server, with the given `robots.txt` answers by origin. */
 async function scanned(
@@ -274,6 +286,14 @@ const only = (observations: Observation[]): Dataset => ({
 });
 
 describe("a scan follows robots.txt (spec 028)", () => {
+  it("scans as before when only a rule for everyone disallows it", async () => {
+    const all: FixtureResponse = { body: "User-agent: *\nDisallow: /" };
+    const plain = await scanned("complete", {});
+    const r = await scanned("complete", { [HOST]: all, [AUTH]: all });
+    expect(r.asked).toEqual(plain.asked);
+    expect(r.report.checks).toEqual(plain.report.checks);
+  });
+
   it("changes nothing for a server that allows it", async () => {
     const plain = await scanned("complete", {});
     const allowed = await scanned("complete", {
@@ -296,7 +316,7 @@ describe("a scan follows robots.txt (spec 028)", () => {
     for (const id of ["mcp.prm.www-authenticate", "mcp.rs.scope-challenge"]) {
       expect(cell(r, id)).toMatchObject({
         status: "unknown",
-        evidence: `${TARGET} — not requested (robots.txt: "Disallow: /mcp" for *); the challenge was not read, nothing to judge`,
+        evidence: `${TARGET} — not requested (robots.txt: "Disallow: /mcp" for letsauth-scanner); the challenge was not read, nothing to judge`,
       });
       expect(cell(r, id).unreached).toBeUndefined();
     }
@@ -310,7 +330,7 @@ describe("a scan follows robots.txt (spec 028)", () => {
     expect(toAppend(r.report, only(now))).toEqual([]);
   });
 
-  it("lets a group for the scanner open what * closes, and close what * opens", async () => {
+  it("follows the group that names it, whatever the one for * says", async () => {
     const own = (...all: string[]): FixtureResponse => ({
       body: lines("User-agent: *", "Disallow: /", `User-agent: ${SCANNER_NAME}`, ...all),
     });
@@ -374,7 +394,7 @@ describe("a scan follows robots.txt (spec 028)", () => {
   it("shortens a long pattern in the evidence", async () => {
     const r = await scanned("complete", { [HOST]: rules(`Disallow: /mcp${"*".repeat(200)}`) });
     expect(cell(r, "mcp.rs.scope-challenge").evidence).toContain(
-      `"Disallow: /mcp${"*".repeat(55)}…" for *); the challenge was not read`,
+      `"Disallow: /mcp${"*".repeat(55)}…" for letsauth-scanner); the challenge was not read`,
     );
   });
 });
@@ -412,7 +432,7 @@ describe("nothing is judged from second best when robots.txt kept the best back 
     for (const [id, c] of Object.entries(r.cells)) {
       if (!id.startsWith("mcp.as.")) continue;
       expect(c.status, id).toBe("unknown");
-      expect(c.evidence, id).toContain('robots.txt: "Disallow: /api/" for *');
+      expect(c.evidence, id).toContain('robots.txt: "Disallow: /api/" for letsauth-scanner');
     }
   });
 
@@ -427,7 +447,9 @@ describe("nothing is judged from second best when robots.txt kept the best back 
     expect(r.report.requests.some((q) => q.method === "POST")).toBe(false);
     for (const id of ["mcp.prm", "mcp.prm.www-authenticate", "mcp.rs.scope-challenge"]) {
       expect(cell(r, id).status, id).toBe("unknown");
-      expect(cell(r, id).evidence, id).toContain('robots.txt: "Disallow: /mcp/" for *');
+      expect(cell(r, id).evidence, id).toContain(
+        'robots.txt: "Disallow: /mcp/" for letsauth-scanner',
+      );
     }
   });
 
@@ -447,7 +469,9 @@ describe("nothing is judged from second best when robots.txt kept the best back 
       f.responses[`${HOST}/robots.txt`] = rules("Disallow: /", "Allow: /mcp");
       const c = cell(await cells(f), "mcp.prm.no-offline-access");
       expect(c.status).toBe("unknown");
-      expect(c.evidence).toContain('not requested (robots.txt: "Disallow: /" for *)');
+      expect(c.evidence).toContain(
+        'not requested (robots.txt: "Disallow: /" for letsauth-scanner)',
+      );
     }
   });
 
@@ -458,7 +482,9 @@ describe("nothing is judged from second best when robots.txt kept the best back 
     f.responses[`${HOST}/robots.txt`] = rules("Disallow: /mcp");
     const c = cell(await cells(f), "mcp.prm");
     expect(c.status).toBe("unknown");
-    expect(c.evidence).toContain('not requested (robots.txt: "Disallow: /mcp" for *)');
+    expect(c.evidence).toContain(
+      'not requested (robots.txt: "Disallow: /mcp" for letsauth-scanner)',
+    );
   });
 
   it("names the rule also when a metadata request failed for another reason", async () => {
@@ -468,7 +494,7 @@ describe("nothing is judged from second best when robots.txt kept the best back 
     f.responses[`${HOST}/robots.txt`] = rules("Disallow: /mcp");
     for (const id of ["mcp.prm", "mcp.prm.no-offline-access"])
       expect(cell(await cells(f), id).evidence, id).toMatch(
-        /^https:\/\/mcp\.example\.com\/mcp — not requested \(robots\.txt: "Disallow: \/mcp" for \*\)/,
+        /^https:\/\/mcp\.example\.com\/mcp — not requested \(robots\.txt: "Disallow: \/mcp" for letsauth-scanner\)/,
       );
   });
 
@@ -477,7 +503,7 @@ describe("nothing is judged from second best when robots.txt kept the best back 
     f.responses[POINTER] = { status: 404 };
     f.responses[`${HOST}/robots.txt`] = rules("Disallow: /.well-known/");
     expect(cell(await cells(f), "mcp.prm").evidence).toContain(
-      `${PRM}/mcp — not requested (robots.txt: "Disallow: /.well-known/" for *)`,
+      `${PRM}/mcp — not requested (robots.txt: "Disallow: /.well-known/" for letsauth-scanner)`,
     );
   });
 });
@@ -502,14 +528,14 @@ describe("a robots.txt that cannot be read (spec 028)", () => {
   );
 
   it.each([
-    [{ error: "tls" }, "CERT_HAS_EXPIRED"],
-    [{ status: 302, headers: { location: "http://x.example/" } }, "not followed to http://x"],
-  ] as [FixtureResponse, string][])("%j is a definite answer", async (answer, why) => {
-    const r = await scanned("complete", { [HOST]: answer });
-    expect(r.requests).toEqual([`${HOST}/robots.txt`]);
+    { error: "tls" },
+    { status: 302, headers: { location: "http://x.example/" } },
+  ] as FixtureResponse[])("%j names nobody: the scan goes on as before", async (answer) => {
+    const plain = await scanned("complete", {});
+    const r = await scanned("complete", { [HOST]: answer, [AUTH]: answer });
+    expect(r.asked).toEqual(plain.asked);
     expect(cutShort(r.report)).toBe(false);
-    expect(cell(r, "mcp.prm").status).toBe("unknown");
-    expect(cell(r, "mcp.prm").evidence).toContain(why);
+    expect(r.report.checks).toEqual(plain.report.checks);
   });
 
   it("scans as before when there is no file", async () => {

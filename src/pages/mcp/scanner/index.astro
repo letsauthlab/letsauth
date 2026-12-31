@@ -28,7 +28,7 @@ const ladder = [
   {
     method: "GET",
     url: `${new URL(example.server).origin}/robots.txt`,
-    note: "the host's rules for automatic clients (RFC 9309), read first on every host below; what they disallow is not requested",
+    note: "read first on every host below; what a rule that names the scanner disallows is not requested",
   },
   { method: "GET", url: prmPath, note: "protected resource metadata (RFC 9728), path-aware" },
   { method: "GET", url: prmRoot, note: "if nothing there: the same at the root" },
@@ -130,8 +130,8 @@ const ladder = [
             <strong>Supported</strong> and <strong>unsupported</strong> are written only when a
             document was fetched and the deciding field is present or absent.{" "}
             <strong>Unknown</strong> means the scanner could not tell: the document could not be
-            fetched, <code>robots.txt</code> disallows it, no authorization server was named, or
-            nothing was advertised to judge. None of these is written as a failure of the server.
+            fetched, the operator asked the scanner in <code>robots.txt</code> to stay away, no
+            authorization server was named, or nothing was advertised to judge. None of these is written as a failure of the server.
           </p>
           <p>
             A requirement a server can announce in more than one place is read from each in turn,
@@ -206,13 +206,16 @@ pnpm scan notion --write                # append what the nightly rule would</co
         <h3 id="opt-out">Opting out</h3>
         <p>
           If you run a listed server and do not want it scanned, say so in its{" "}
-          <code>robots.txt</code>. The scanner follows the group with its name, or else the one for{" "}
-          <code>*</code>:
+          <code>robots.txt</code>. The scanner follows every rule that names it:
         </p>
         <pre tabindex="0"><code>{`User-agent: ${SCANNER_NAME}\nDisallow: /`}</code></pre>
         <p>
-          From the next night on it requests nothing else from that host, and the cells it can no
-          longer check read unknown. To leave the atlas as well,{" "}
+          From the next scan on it requests nothing else from that host, and the cells it can no
+          longer check read unknown. A rule for <code>*</code> does not stop it, although{" "}
+          <a href="https://www.rfc-editor.org/rfc/rfc9309#section-2.2.1" rel="noopener">RFC 9309</a>{" "}
+          asks that of crawlers (<a
+            href={`${repo}/blob/main/specs/028-robots-txt/spec.md`}
+            rel="noopener">why</a>). To leave the atlas as well,{" "}
           <a href={issue} rel="noopener">withdraw the server</a>; a withdrawn server is never
           contacted again. The scanner only reads what a server publishes for every client: its
           metadata documents and the challenge it sends to anyone without a token.

@@ -12,8 +12,8 @@ run is a pull request against this repository.
 
 ## What it reads, and never does
 
-Before the first request to a host it reads that host's `robots.txt` and follows it
-([below](#robotstxt)). For a server URL `https://h/p` it then fetches, with `GET` over HTTPS and no
+Before the first request to a host it reads that host's `robots.txt` and follows the rules that name
+it ([below](#robotstxt)). For a server URL `https://h/p` it then fetches, with `GET` over HTTPS and no
 credentials:
 
 1. `https://h/.well-known/oauth-protected-resource/p` (RFC 9728, path-aware), then
@@ -49,14 +49,18 @@ address are refused, whether they are a listed server's URL or an issuer found i
 
 ### robots.txt
 
-The scanner follows RFC 9309 (spec 028, `src/scanner/robots.ts`), in the nightly job and when a
-contributor runs `pnpm scan`; there is no option to switch it off. A group for `letsauth-scanner`
-applies, else the one for `*`. The file is read once per host, and again for the second look at the
-end of a run. What it disallows is not requested, nor followed to by a redirect, and a cell that
-needed it becomes `unknown` with the rule in its evidence. Nothing else is judged in its place:
+The scanner follows every rule in a host's `robots.txt` that names `letsauth-scanner`, in the nightly
+job and when a contributor runs `pnpm scan`; there is no option to switch it off (spec 028,
+`src/scanner/robots.ts`). A group for `*` does not stop it. That departs from RFC 9309, and
+[the spec](../specs/028-robots-txt/spec.md#departure-from-rfc-9309) says why. Everything else, such as
+which of two rules wins, is read as the RFC says.
+
+The file is read once per host, and again for the second look at the end of a run. What a rule
+disallows is not requested, nor followed to by a redirect, and a cell that needed it becomes `unknown`
+with the rule in its evidence. Nothing else is judged in its place:
 
 ```
-https://h/p — not requested (robots.txt: "Disallow: /p" for *); the challenge was not read, nothing to judge
+https://h/p — not requested (robots.txt: "Disallow: /p" for letsauth-scanner); the challenge was not read, nothing to judge
 ```
 
 This replaces the status that stood there, because nobody checks it any more. A person can record
@@ -64,10 +68,9 @@ what the documentation says; that observation stands, as [the append rule](#runn
 
 | `robots.txt` answers | The scanner |
 |---|---|
-| 2xx | follows it; a page without rules allows everything |
-| 4xx except 429, more than five redirects, a redirect without a target | scans as if there were no rules |
-| 429, 5xx, timeout, no connection | requests nothing from this host, tries again at the end of the run, and leaves known cells as last observed; the run summary names the host |
-| TLS failure, a redirect to plain HTTP or a private address | requests nothing from this host; `unknown` with that reason |
+| 2xx | follows the rules that name it, and scans everything else |
+| 429, 5xx, timeout, no connection | requests nothing from this host, because a rule that names it may be there; tries again at the end of the run, and leaves known cells as last observed; the run summary names the host |
+| anything else: 4xx, a TLS failure, a redirect it cannot or must not follow | scans as if there were no file |
 
 A host whose `robots.txt` answers 5xx every night is therefore never scanned. The summary's Notes
 show it as `could not reach h (robots.txt: HTTP 500)`.
@@ -352,6 +355,8 @@ A server owner who does not want their server scanned says so in its `robots.txt
 User-agent: letsauth-scanner
 Disallow: /
 ```
+
+A rule for `*` is not enough; [robots.txt](#robotstxt) has the reason.
 
 To take the server off the atlas as well, they withdraw it through the
 [issue form](https://github.com/letsauthlab/letsauth/issues/new?template=observation.yml) ("withdraw

@@ -28,9 +28,9 @@ What one run does, in order (as of 028; `docs/scanner.md` has the details):
    stuck and held pull requests over the clone, so the append rule compares with them too (018).
 3. Runs `pnpm scan --all --write --summary scan-summary.md`: every listed server that is not
    withdrawn, has an HTTP transport and is not listed as open or API-key, sequentially, with the
-   requests `docs/scanner.md` lists and no others, each only when the host's `robots.txt` allows it
-   (028), that file cached per host and the authorization server metadata per issuer. A server where a request failed on the way is scanned once more at the end. A server
-   that fails does not stop the run, and the failure never replaces an observation the scanner has.
+   requests `docs/scanner.md` lists and no others, none that a `robots.txt` rule naming the scanner
+   disallows (028), that file cached per host and the authorization server metadata per issuer. A server where
+   a request failed on the way is scanned once more at the end. A server that fails does not stop the run, and the failure never replaces an observation the scanner has.
 4. Takes the observations of the held pull requests back out.
 5. Runs `pnpm validate:data` and `pnpm check:append-only HEAD`; a failure aborts the run with
    exit 1 and nothing is pushed.

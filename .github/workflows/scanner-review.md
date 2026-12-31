@@ -148,10 +148,10 @@ For each new entry, all of these must hold:
      4xx the table names) and the field is absent or wrong;
    - any failure (timeout, connection, TLS, 429, 5xx, refused redirect, not JSON, too large) is
      `unknown`, never `unsupported`;
-   - `not requested (robots.txt: …)` is `unknown` too: the host's `robots.txt` disallows the URL or
-     could not be read, so the scanner did not ask (spec 028). Such an entry holds. So does
-     `redirect (not followed to …: robots.txt: …)`. That it replaces a `supported` or `unsupported`
-     is intended; name it like any other regression;
+   - `not requested (robots.txt: …)` is `unknown` too: a rule for `letsauth-scanner` disallows the
+     URL, or the file could not be reached, so the scanner did not ask (spec 028). Such an entry
+     holds. So does `redirect (not followed to …: robots.txt: …)`. That it replaces a `supported` or
+     `unsupported` is intended; name it like any other regression;
    - `partial` only for `mcp.as.https`.
 
 Then look at each changed cell's history in the same file (the scanner's own previous

@@ -232,7 +232,8 @@ One command keeps the rule that only `pnpm scan` contacts servers:
 
 ### Anonymous probe
 
-1. Read `robots.txt`; stop if it disallows the path for our agent.
+1. Read `robots.txt`; stop if a rule that names our agent disallows the path. Whether a rule for `*`
+   counts here is open (decision 6).
 2. `server/discover` with the 2026-07-28 headers. If the answer is not a modern result or a
    recognised modern error, fall back to `initialize` (Versioning and Compatibility › Backward
    Compatibility).
@@ -333,7 +334,7 @@ recipes for servers the operator owns, and close it.
 2. **Say who we are.** Keep the user agent with its link, and add `/.well-known/probing.txt`
    (RFC 9511) and an opt-out that covers all levels.
 3. **Respect `robots.txt` in scheduled runs.** A refusal is recorded as `unknown` with that reason.
-   Decided: the existing passive scan follows it too, as it requests the same paths today.
+   Decided: the existing passive scan follows it too, but only rules that name our scanner (spec 028).
 4. **Read the terms before signing in**, record the date and class in the server file, and skip
    `prohibited`. Read for this document, and not legal advice:
 
@@ -421,7 +422,8 @@ refresh tokens break without notice. A contributor repeating step 4 every quarte
 
 Taken by the maintainer on 2026-12-31:
 
-1. The existing passive scan follows `robots.txt`.
+1. The existing passive scan follows `robots.txt`. Narrowed the same day to rules that name our
+   scanner: the rules for everyone at GitLab, Linear and Sentry are not aimed at it (spec 028).
 2. Only names, hints and digests of tools are published, no description text.
 3. Constitution III is amended for the signed-in level before spec 025.
 
@@ -430,6 +432,8 @@ Open:
 4. Close pull request 43 after taking its code? Recommended: yes.
 5. Ask Zoom, Slack and Figma for written permission, or leave them passive? Recommended: leave them
    passive until the first signed-in results exist to show.
+6. Does a `robots.txt` rule for everyone stop the anonymous probe and the signed-in scan? To be decided
+   in specs 024 and 025; for the passive scan it does not.
 
 ## Sources
 

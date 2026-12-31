@@ -36,7 +36,7 @@ export type FetchError =
   | "refused"
   | "server-error"
   | "rate-limit"
-  /** Not requested: the host's robots.txt disallows it, or could not be read for good (028). */
+  /** Not requested: a rule in the host's robots.txt that names the scanner disallows it (028). */
   | "robots";
 
 /**

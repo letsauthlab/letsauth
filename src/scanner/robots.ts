@@ -2,23 +2,17 @@ import { type Fetcher, type FetchResult, isTransient } from "./fetch";
 import { SCANNER_NAME } from "./version";
 
 /**
- * The Robots Exclusion Protocol, RFC 9309 (spec 028): the scanner reads a host's `robots.txt`
- * before anything else on it and requests only what the file allows. Parsing and matching are
- * pure; `readRobots` makes the one request. The file is untrusted text: a pattern is never turned
- * into a regular expression, and only its normalized form reaches the evidence.
+ * The Robots Exclusion Protocol, RFC 9309, for rules that name the scanner (spec 028): it reads a
+ * host's `robots.txt` before anything else on it and requests nothing that such a rule disallows.
+ * Groups for `*` do not count, which departs from the RFC; the spec has the reason. Parsing and
+ * matching are pure; `readRobots` makes the one request. The file is untrusted text: a pattern is
+ * never turned into a regular expression, and only its normalized form reaches the evidence.
  */
 
-interface Rule {
+export interface Rule {
   allow: boolean;
   /** The normalized pattern; `*` and a final `$` keep their meaning. */
   pattern: string;
-}
-
-/** The rules that apply to the scanner, and the group they come from. */
-export interface RobotsRules {
-  /** The group's name: the scanner's own token, or `*`. */
-  agent: string;
-  rules: readonly Rule[];
 }
 
 const UNRESERVED = /[A-Za-z0-9\-._~]/;
@@ -86,17 +80,13 @@ function matches(pattern: string, path: string): boolean {
 }
 
 /**
- * The rules for one product token: every group that names it, merged; without one, every group for
- * `*`; without that, none (§2.2.1). Lines that cannot be parsed and records of other kinds, such as
- * `Sitemap`, are skipped and end no group.
+ * The rules for one product token: those of every group that names it, merged (§2.2.1). A group for
+ * `*` names nobody. Lines that cannot be parsed and records of other kinds, such as `Sitemap`, are
+ * skipped and end no group.
  */
-export function parseRobots(text: string, token: string = SCANNER_NAME): RobotsRules | undefined {
-  const own: Rule[] = [];
-  const any: Rule[] = [];
+export function parseRobots(text: string, token: string = SCANNER_NAME): Rule[] {
+  const rules: Rule[] = [];
   let named = false;
-  let anyNamed = false;
-  let inOwn = false;
-  let inAny = false;
   let agentLines = false;
   for (const raw of text.replace(/^\uFEFF/, "").split(/\r\n|\r|\n/)) {
     const line = raw.split("#", 1)[0] ?? "";
@@ -106,37 +96,25 @@ export function parseRobots(text: string, token: string = SCANNER_NAME): RobotsR
     const value = line.slice(colon + 1).trim();
     if (key === "user-agent") {
       // consecutive lines name one group; the first one after a rule starts the next
-      if (!agentLines) {
-        inOwn = false;
-        inAny = false;
-      }
+      if (!agentLines) named = false;
       agentLines = true;
-      if (/^\*(\s|$)/.test(value)) {
-        inAny = true;
-        anyNamed = true;
-      } else if (value.match(/^[A-Za-z_-]+/)?.[0].toLowerCase() === token.toLowerCase()) {
-        inOwn = true;
-        named = true;
-      }
+      if (value.match(/^[A-Za-z_-]+/)?.[0].toLowerCase() === token.toLowerCase()) named = true;
     } else if (key === "allow" || key === "disallow") {
       agentLines = false;
-      if (value === "" || !(inOwn || inAny)) continue; // an empty pattern matches nothing
-      const rule = { allow: key === "allow", pattern: patternOf(value) };
-      if (inOwn) own.push(rule);
-      if (inAny) any.push(rule);
+      if (named && value !== "")
+        // an empty pattern matches nothing
+        rules.push({ allow: key === "allow", pattern: patternOf(value) });
     }
   }
-  if (named) return { agent: token, rules: own };
-  if (anyNamed) return { agent: "*", rules: any };
-  return undefined;
+  return rules;
 }
 
 /** The `Disallow` pattern that decides against a URL; undefined when it may be requested. */
-export function disallowedBy(rules: RobotsRules | undefined, url: string): string | undefined {
+export function disallowedBy(rules: readonly Rule[], url: string): string | undefined {
   const path = pathOf(url);
   if (path === "/robots.txt") return undefined;
   let best: Rule | undefined;
-  for (const rule of rules?.rules ?? []) {
+  for (const rule of rules) {
     if (!matches(rule.pattern, path)) continue;
     const longer = !best || rule.pattern.length > best.pattern.length;
     if (longer || (rule.allow && rule.pattern.length === best?.pattern.length)) best = rule;
@@ -164,16 +142,17 @@ function quote(pattern: string): string {
 /** Asks one host for its `robots.txt` (§2.3). */
 export async function readRobots(origin: string, fetcher: Fetcher): Promise<Robots> {
   const answer = await fetcher(`${origin}/robots.txt`, "robots");
-  if (answer.kind === "error") {
-    // no file to go by means complete disallow (§2.3.1.4). A failure on the way keeps its own
-    // error, so the cells count as unreached; anything else is this host's definite answer.
+  if (isTransient(answer)) {
+    // a rule that names the scanner may be there, so nothing is requested until the file can be
+    // read (§2.3.1.4); the failure keeps its own error, so the cells count as unreached
     const refusal: Refusal = {
-      error: isTransient(answer) ? answer.error : "robots",
+      error: answer.error,
       detail: `robots.txt: ${answer.detail ?? answer.error ?? "no answer"}`,
     };
     return { answer, refuse: () => refusal };
   }
-  const rules = answer.kind === "found" ? parseRobots(answer.text ?? "") : undefined;
+  // any other answer without a file names nobody
+  const rules = parseRobots(answer.text ?? "");
   return {
     answer,
     refuse: (url) => {
@@ -182,7 +161,7 @@ export async function readRobots(origin: string, fetcher: Fetcher): Promise<Robo
         ? undefined
         : {
             error: "robots",
-            detail: `robots.txt: "Disallow: ${quote(pattern)}" for ${rules?.agent}`,
+            detail: `robots.txt: "Disallow: ${quote(pattern)}" for ${SCANNER_NAME}`,
           };
     },
   };

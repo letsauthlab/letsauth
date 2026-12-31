@@ -49,9 +49,9 @@ row (the `scope` parameter of the same 401), the scope fallbacks of `mcp.prm.no-
 above, and the `via` field naming the strategy that decided each cell. Every check is an ordered
 list of strategies ending in a fallback that always decides.
 
-Added by 028 (`specs/028-robots-txt/spec.md`): a request that the host's `robots.txt` disallows, or
-whose `robots.txt` cannot be read, is not sent, and a redirect to such a URL is not followed. For the
-table this is `err(x)`, so the cells that need it are `unknown`, never `unsupported`. It also ends
+Added by 028 (`specs/028-robots-txt/spec.md`): a request that a rule naming the scanner in the
+host's `robots.txt` disallows, or whose `robots.txt` cannot be reached, is not sent, and a redirect
+to such a URL is not followed. For the table this is `err(x)`, so the cells that need it are `unknown`, never `unsupported`. It also ends
 the search: later locations, the ladder's `POST` and the challenge's scopes do not stand in for it.
 
 A check for a passive feature that this table does not cover fails the run with a message naming
