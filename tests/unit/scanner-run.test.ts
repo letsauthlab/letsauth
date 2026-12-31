@@ -89,6 +89,68 @@ describe("a server that cannot be reached (spec 027)", () => {
   });
 });
 
+/** One JSON document at a URL; everything else answers 404, except `down`, which cannot be reached. */
+const site =
+  (docs: Record<string, Record<string, unknown>>, down: string[], challenge?: string): Fetcher =>
+  async (url, mode) => {
+    if (down.includes(url)) return { url, kind: "error", status: 503, error: "server-error" };
+    if (docs[url]) return { url, kind: "found", status: 200, json: docs[url] };
+    if (challenge && mode !== undefined && mode !== "json")
+      return { url, kind: "found", status: 401, wwwAuthenticate: challenge };
+    return { url, kind: "absent", status: 404 };
+  };
+
+describe("a failure that leads to another document (spec 027)", () => {
+  const url = "https://mcp.example.com/mcp";
+  const as = "https://as.example.com";
+  const wellKnown = "https://mcp.example.com/.well-known/oauth-protected-resource";
+  const first = `${as}/.well-known/oauth-authorization-server`;
+  const second = `${as}/.well-known/openid-configuration`;
+  const metadata = {
+    issuer: as,
+    authorization_endpoint: `${as}/authorize`,
+    registration_endpoint: `${as}/register`,
+    client_id_metadata_document_supported: true,
+    code_challenge_methods_supported: ["S256"],
+  };
+  const look = (fetcher: Fetcher) =>
+    scan({ url, serverId: server.id }, base, { fetcher, now: "2026-12-30T02:23:00Z" });
+
+  it("keeps the metadata only the endpoint points at when the endpoint fails", async () => {
+    // the root document names another resource, so only the challenge leads to a valid one
+    const docs = {
+      [wellKnown]: { resource: "https://other.example.com" },
+      "https://mcp.example.com/prm": { resource: url, authorization_servers: [as] },
+      [first]: metadata,
+    };
+    const challenge = 'Bearer resource_metadata="https://mcp.example.com/prm", scope="read"';
+    const good = await look(site(docs, [], challenge));
+    const status = (r: Report, f: string) => r.checks.find((c) => c.feature === f)?.status;
+    expect(status(good, "mcp.prm")).toBe("supported");
+    expect(status(good, "mcp.as.cimd")).toBe("supported");
+    const bad = await look(site(docs, [url], challenge));
+    expect(status(bad, "mcp.prm")).toBe("unknown");
+    expect(cutShort(bad)).toBe(true);
+    expect(toAppend(bad, only(good.observations))).toEqual([]);
+  });
+
+  it("does not judge a cell anew from a second-choice document", async () => {
+    const docs = {
+      [`${wellKnown}/mcp`]: { resource: url, authorization_servers: [as] },
+      [first]: metadata,
+      [second]: { issuer: as, authorization_endpoint: `${as}/authorize` },
+    };
+    const good = await look(site(docs, [], "Bearer"));
+    const bad = await look(site(docs, [first], "Bearer"));
+    expect(cutShort(bad)).toBe(true);
+    expect(toAppend(bad, only(good.observations))).toEqual([]);
+    // the second choice is all there ever was: a change in it is a finding
+    const { [first]: _, ...later } = docs;
+    const usual = await look(site({ ...later, [second]: metadata }, [first], "Bearer"));
+    expect(toAppend(bad, only(usual.observations)).map((o) => o.feature)).toContain("mcp.as.cimd");
+  });
+});
+
 describe("scanTargets: one second look", () => {
   it("asks a cut-short target once more after the pause, with a fresh issuer cache", async () => {
     const order: string[] = [];

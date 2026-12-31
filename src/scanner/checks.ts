@@ -53,9 +53,15 @@ function showSet(value: unknown): string {
   return show(value);
 }
 
-/** Marks an `unknown` outcome that rests on a request that failed on the way. */
-function unlessReached(outcome: CheckOutcome, requests: (RequestRecord | undefined)[]) {
-  return requests.some(isTransient) ? { ...outcome, unreached: true as const } : outcome;
+/**
+ * Marks an outcome that rests on a request that failed on the way: `unknown` for that reason, or
+ * judged from the next source in line because a better one did not answer.
+ */
+function unlessReached<T extends CheckOutcome | undefined>(
+  outcome: T,
+  requests: (RequestRecord | undefined)[],
+): T {
+  return outcome && requests.some(isTransient) ? { ...outcome, unreached: true } : outcome;
 }
 
 const recordOf = (probe: Probe, url: string | undefined) =>
@@ -116,14 +122,17 @@ function prmMissing(probe: Probe): CheckOutcome {
 function asMissing(probe: Probe): CheckOutcome {
   if (probe.asOutcome === "no-issuer") {
     if (probe.prm) {
-      return {
-        status: "unknown",
-        evidence: evidence(
-          probe.prm.url,
-          recordOf(probe, probe.prm.url),
-          "no authorization server named in the protected resource metadata",
-        ),
-      };
+      return unlessReached(
+        {
+          status: "unknown",
+          evidence: evidence(
+            probe.prm.url,
+            recordOf(probe, probe.prm.url),
+            "no authorization server named in the protected resource metadata",
+          ),
+        },
+        asSources(probe),
+      );
     }
     return { ...prmMissing(probe), status: "unknown" };
   }
@@ -135,18 +144,27 @@ function asMissing(probe: Probe): CheckOutcome {
         status: "unknown",
         evidence: evidence(url, last, "could not fetch the authorization server metadata"),
       },
-      asRequests(probe),
+      asSources(probe),
     );
   }
-  return {
-    status: "unknown",
-    evidence: evidence(
-      url,
-      last,
-      `no authorization server metadata at a well-known location (${asTried(probe)})`,
-    ),
-  };
+  return unlessReached(
+    {
+      status: "unknown",
+      evidence: evidence(
+        url,
+        last,
+        `no authorization server metadata at a well-known location (${asTried(probe)})`,
+      ),
+    },
+    asSources(probe),
+  );
 }
+
+/**
+ * What the authorization server's cells rest on: its own locations, and the well-known ones of the
+ * resource, since another resource document may name another issuer.
+ */
+const asSources = (probe: Probe) => [...wellKnownRequests(probe), ...asRequests(probe)];
 
 function asRequests(probe: Probe): RequestRecord[] {
   // the issuer itself is requested by nobody: a record of it is a refusal or a failed lookup
@@ -175,7 +193,12 @@ function fromPrm(
   judge: (prm: Prm, rec: RequestRecord | undefined, probe: Probe) => CheckOutcome | undefined,
 ): Strategy {
   return strategy(id, title, (probe) =>
-    probe.prm ? judge(probe.prm, recordOf(probe, probe.prm.url), probe) : undefined,
+    probe.prm
+      ? unlessReached(
+          judge(probe.prm, recordOf(probe, probe.prm.url), probe),
+          wellKnownRequests(probe),
+        )
+      : undefined,
   );
 }
 
@@ -186,7 +209,9 @@ function fromAs(
   judge: (as: As, rec: RequestRecord | undefined, probe: Probe) => CheckOutcome | undefined,
 ): Strategy {
   return strategy(id, title, (probe) =>
-    probe.as ? judge(probe.as, recordOf(probe, probe.as.url), probe) : undefined,
+    probe.as
+      ? unlessReached(judge(probe.as, recordOf(probe, probe.as.url), probe), asSources(probe))
+      : undefined,
   );
 }
 
@@ -261,14 +286,17 @@ export const CHECK_STRATEGIES: Record<string, readonly Strategy[]> = {
       "the protected resource metadata at the path-aware or root well-known location",
       (probe) => {
         if (probe.prm && probe.prm.location !== "challenge") {
-          return {
-            status: "supported",
-            evidence: evidence(
-              probe.prm.url,
-              recordOf(probe, probe.prm.url),
-              `found at the ${probe.prm.location} location`,
-            ),
-          };
+          return unlessReached(
+            {
+              status: "supported",
+              evidence: evidence(
+                probe.prm.url,
+                recordOf(probe, probe.prm.url),
+                `found at the ${probe.prm.location} location`,
+              ),
+            },
+            wellKnownRequests(probe),
+          );
         }
         const last = probe.wellKnownLast;
         const url = last?.url ?? probe.target;
@@ -425,27 +453,36 @@ export const CHECK_STRATEGIES: Record<string, readonly Strategy[]> = {
     fromChallenge(
       "challenge.scope",
       "the scope parameter of the 401 challenge, when the metadata names no scopes",
-      (c, rec) =>
+      (c, rec, probe) =>
         c.scope && c.scope.length > 0
-          ? fieldOutcome(
-              c.url,
-              rec,
-              !c.scope.includes("offline_access"),
-              `WWW-Authenticate scope without offline_access: ${show(c.scope)}`,
-              `WWW-Authenticate scope includes offline_access: ${show(c.scope)}`,
+          ? unlessReached(
+              fieldOutcome(
+                c.url,
+                rec,
+                !c.scope.includes("offline_access"),
+                `WWW-Authenticate scope without offline_access: ${show(c.scope)}`,
+                `WWW-Authenticate scope includes offline_access: ${show(c.scope)}`,
+              ),
+              [...wellKnownRequests(probe), probe.pointerLast],
             )
           : undefined,
     ),
-    fromPrm("prm.silent", "nothing advertised anywhere", (prm, rec, probe) => ({
-      status: "unknown",
-      evidence: evidence(
-        prm.url,
-        rec,
-        probe.as?.scopesSupported?.includes("offline_access")
-          ? "scopes_supported: absent; the authorization server offers offline_access, and whether this server requests it is not advertised"
-          : "scopes_supported: absent, so no scope is advertised to judge",
+    fromPrm("prm.silent", "nothing advertised anywhere", (prm, rec, probe) =>
+      unlessReached(
+        {
+          status: "unknown",
+          evidence: evidence(
+            prm.url,
+            rec,
+            probe.as?.scopesSupported?.includes("offline_access")
+              ? "scopes_supported: absent; the authorization server offers offline_access, and whether this server requests it is not advertised"
+              : "scopes_supported: absent, so no scope is advertised to judge",
+          ),
+        },
+        // the endpoint's challenge might have named the scopes
+        probe.endpointRequests,
       ),
-    })),
+    ),
     PRM_UNKNOWN,
   ],
 
@@ -455,24 +492,30 @@ export const CHECK_STRATEGIES: Record<string, readonly Strategy[]> = {
       "the authorization server metadata at one of the three well-known locations",
       (probe) => {
         if (probe.as) {
-          return {
-            status: "supported",
-            evidence: evidence(
-              probe.as.url,
-              recordOf(probe, probe.as.url),
-              `issuer: ${show(probe.as.doc.issuer)}`,
-            ),
-          };
+          return unlessReached(
+            {
+              status: "supported",
+              evidence: evidence(
+                probe.as.url,
+                recordOf(probe, probe.as.url),
+                `issuer: ${show(probe.as.doc.issuer)}`,
+              ),
+            },
+            asSources(probe),
+          );
         }
         if (probe.asOutcome === "absent") {
-          return {
-            status: "unsupported",
-            evidence: evidence(
-              probe.asLast?.url ?? probe.issuer ?? probe.target,
-              probe.asLast,
-              `not at any of the three well-known locations (${asTried(probe)})`,
-            ),
-          };
+          return unlessReached(
+            {
+              status: "unsupported",
+              evidence: evidence(
+                probe.asLast?.url ?? probe.issuer ?? probe.target,
+                probe.asLast,
+                `not at any of the three well-known locations (${asTried(probe)})`,
+              ),
+            },
+            asSources(probe),
+          );
         }
         return undefined;
       },

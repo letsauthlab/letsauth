@@ -17,8 +17,8 @@ export interface CheckOutcome {
   status: ObservationStatus;
   evidence: string;
   /**
-   * The cell is `unknown` because a request it rests on failed on the way (`isTransient`), so
-   * the scan says nothing about the server.
+   * A request the cell rests on failed on the way (`isTransient`): it is `unknown` for that
+   * reason, or judged from the next source in line. Either way it does not show a change.
    */
   unreached?: true;
   /** The id of the strategy that decided; set by `firstOf`. */

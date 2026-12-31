@@ -106,9 +106,10 @@ pnpm scan notion --json                   # the report as JSON (contracts/report
 `--write` appends only what the append rule says. The scanner compares with its own last
 observation of a cell, never with a person's: it writes when it has none, when its last one came
 from an older scanner version, or when the status or the evidence differ from what it sees now.
-A cell it could not judge because a request failed on the way is written only when it has none: a
-failed connection says nothing about the server, so it never replaces an observation. The summary
-then names the host and the error code, and the cell keeps its last status and date.
+A cell that rests on a request that failed on the way shows no change of the server: it is `unknown`
+for that reason, or judged from the next source in line. It is written only when the scanner has no
+observation of it, or when it was judged from the very document the last one was. Otherwise the cell
+keeps its last status and date, and the summary names the host and the error code.
 A newer `manual` or `vendor-claim` observation therefore stands until the scanner sees something
 new; when such an observation disagrees with the scan (Figma advertises a registration endpoint
 that only admits allowlisted client names, recorded by hand as `partial`), the run summary names
@@ -164,7 +165,7 @@ workflow's own token would not start the deployment. For each pull request it lo
 | Verdict | When | What happens |
 |---|---|---|
 | merge | The scanner's App opened it, it only adds observations, CI passed, and the agentic review or a maintainer approved its last commit | Squash-merged |
-| stuck | It conflicts with `main`, CI failed, or nothing approved it because the review did not run | The next pull request carries its observations, and it is closed |
+| stuck | It conflicts with `main`, CI failed or never started, or nothing approved it because the review did not run | The next pull request carries its observations, and it is closed |
 | held | The review or a person did not approve, or it contains anything else | Left alone until a maintainer merges or closes it |
 | wait | CI or the review still runs | The job asks again, and the next night if it has to |
 
@@ -177,7 +178,9 @@ on a public repository anyone can submit one. An objection counts from anyone.
 **When none merges**, read the job's log: each open pull request has a line `#N: left open: <reason>`.
 For `no review approved it (the agentic review: failure)`, open the failed *Scanner review* run on
 the Actions tab. A 401 means that the secret `ANTHROPIC_API_KEY` is no longer valid: replace it,
-then use *Re-run failed jobs* on that run. The next night merges the pull request.
+then use *Re-run failed jobs* on that run. The next night merges the pull request. For
+`listing workflow runs: HTTP 403`, give the scanner's App the permission *Actions: Read-only*; a public
+repository should not need it.
 
 **Environment of the job**: `SCANNER_REPO` (`letsauthlab/letsauth`), `SCANNER_BASE` (`main`), and
 the scanner's credentials, which live in the job definition on Scaleway, never in the image or

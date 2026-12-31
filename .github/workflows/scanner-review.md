@@ -135,8 +135,8 @@ For each new entry, all of these must hold:
    `data/specs/mcp-authorization.yaml`.
 3. `observedAt` is an ISO 8601 UTC timestamp, not later than the pull request's creation time.
    All entries of one run share one timestamp. When the description says the pull request also
-   carries the observations of earlier ones, there is one further timestamp for each earlier run;
-   otherwise there is only one.
+   carries the observations of earlier ones, there are further, older timestamps, one for each
+   earlier run (an earlier pull request can itself hold several runs); otherwise there is only one.
 4. `evidence` starts with an `https://` URL, then ` — `, then the HTTP status or a failure name,
    then the deciding field, as `specs/004-scanner/data-model.md` describes. The URL's host is the
    host of the server's `url` in `data/servers/<server>.yaml`, or the host of an issuer that an

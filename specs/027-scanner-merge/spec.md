@@ -28,12 +28,12 @@ On the morning of 2026-12-31, 23 scanner pull requests were open and none had me
    means all of:
    - opened by the scanner's own GitHub App from a `scanner/` branch of this repository, not a draft;
    - it only adds lines to `data/observations/*.yaml`;
-   - CI passed on its head commit;
+   - CI passed on its head commit, in a run of this pull request's own branch;
    - the agentic review or a maintainer approved exactly that commit, and nobody's latest review
      says anything else. An approval by anyone else does not count: on a public repository every
      GitHub user can submit one.
-2. A pull request that nobody objected to but that cannot merge (a conflict, red CI, no approval
-   because the review did not run) is *stuck*. The run's own pull request carries its observations
+2. A pull request that nobody objected to but that cannot merge (a conflict, CI that failed or never
+   started, no approval because the review did not run) is *stuck*. The run's own pull request carries its observations
    unchanged, and the stuck one is closed once the new one is open.
 3. A pull request with an objection, or that is not only the scanner's work, is *held* for a
    person. It is never merged, carried or closed; the run only compares with it (018).
@@ -42,9 +42,10 @@ On the morning of 2026-12-31, 23 scanner pull requests were open and none had me
 5. No run fails because of a merge: the scan and its pull request come first.
 6. A server where a request failed on the way (no connection, timeout, 429, 5xx) is scanned once
    more at the end of the run, after a pause of one minute. That is the only retry.
-7. A cell that still could not be judged for that reason never replaces an observation the scanner
-   already has. It is written as `unknown` only when the scanner has none. The run summary names the
-   host and the error code.
+7. A cell that rests on such a request never replaces an observation the scanner already has,
+   whether it is `unknown` for that reason or was judged from the next source in line. Exception:
+   it was judged from the very document the last observation was. The run summary names the host and
+   the error code.
 8. No test may depend on what the nightly scan found.
 
 This replaces criterion 2 of 014 (keep every pending pull request open) and behavior 3 of 018 (never

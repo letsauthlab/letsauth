@@ -1,6 +1,12 @@
 import { type Challenge, parseChallenge } from "./challenge";
 import { ENDPOINT_LADDER, endpointNote } from "./discovery";
-import type { FetchError, Fetcher, FetchMethod, FetchResult } from "./fetch";
+import {
+  type FetchError,
+  type Fetcher,
+  type FetchMethod,
+  type FetchResult,
+  isTransient,
+} from "./fetch";
 import type { Guard } from "./guard";
 import { wellKnownAsUrls, wellKnownPrmUrls } from "./urls";
 
@@ -371,6 +377,10 @@ export async function probe(target: string, options: ProbeOptions): Promise<Prob
       out.prmOutcome = "error";
     }
     out.prmLast = out.pointerLast;
+  } else if (!out.prm && out.prmOutcome === "absent" && isTransient(out.challengeLast)) {
+    // the endpoint could not say where its metadata is, so nothing shows that there is none
+    out.prmOutcome = "error";
+    out.prmLast = out.challengeLast;
   }
 
   // 4. the first authorization server the PRM names

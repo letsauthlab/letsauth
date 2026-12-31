@@ -16,10 +16,17 @@ import { OBSERVER } from "./version";
  * older scanner version, or when status or evidence differ from what it sees now. A newer
  * manual or vendor-claim observation therefore stands until the scanner sees something new; when
  * such an observation disagrees with the scan, the cell is reported as held (`heldCells`).
- * A cell the scan could not reach (`unreached`, spec 027) says nothing about the server: it is
- * written only when the scanner has no observation of it yet, and never replaces one it has.
+ * A cell that rests on a request that failed on the way (`unreached`, spec 027) shows no change
+ * of the server: it is written only when the scanner has no observation of it yet, or when it was
+ * judged from the very document the last one was.
  * Nothing is ever edited or removed; the file is only ever extended at its end.
  */
+
+/** Both were judged from one document: evidence starts with the URL that decided the status. */
+function sameDocument(before: Observation, now: Observation): boolean {
+  const source = (o: Observation) => o.evidence.split(" — ")[0];
+  return now.status !== "unknown" && source(before) === source(now);
+}
 
 /** The observations of a report that the append rule says to write. */
 export function toAppend(report: Report, data: Dataset): Observation[] {
@@ -35,7 +42,7 @@ export function toAppend(report: Report, data: Dataset): Observation[] {
       throw new Error(`feature "${obs.feature}" not found`);
     }
     const mine = newestScannerObservation(data, serverId, obs.feature, obs.revision.revision);
-    if (mine && unreached.has(obs.feature)) continue;
+    if (mine && unreached.has(obs.feature) && !sameDocument(mine, obs)) continue;
     if (
       !mine ||
       mine.observedBy !== OBSERVER ||

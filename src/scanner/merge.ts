@@ -29,6 +29,8 @@ export interface GitHub {
   token: string;
   fetch?: FetchLike;
   apiBase?: string;
+  /** Injected in tests; the pause before asking GitHub again. */
+  sleep?: (ms: number) => Promise<void>;
 }
 
 export interface Verdict {
@@ -38,6 +40,8 @@ export interface Verdict {
   sha: string;
   /** GitHub says the branch conflicts with the base. */
   conflict: boolean;
+  /** No CI run exists for the head commit. */
+  noCi?: true;
 }
 
 interface PullJson {
@@ -46,7 +50,7 @@ interface PullJson {
   mergeable: boolean | null;
   changed_files: number;
   user: { login: string } | null;
-  head: { sha: string };
+  head: { sha: string; ref: string };
 }
 interface FileJson {
   filename: string;
@@ -63,6 +67,8 @@ interface RunJson {
   id: number;
   path: string;
   event: string;
+  head_branch: string | null;
+  head_repository: { full_name: string } | null;
   status: string;
   conclusion: string | null;
 }
@@ -75,9 +81,22 @@ async function get<T>(gh: GitHub, path: string, what: string): Promise<T> {
   return (await expectOk(response, what)) as T;
 }
 
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** The pull request, once GitHub has worked out whether it conflicts (`mergeable` is null until). */
+async function readPull(gh: GitHub, number: number): Promise<PullJson> {
+  const read = () => get<PullJson>(gh, `/pulls/${number}`, "reading the pull request");
+  let pull = await read();
+  for (let again = 0; again < 4 && pull.state === "open" && pull.mergeable === null; again++) {
+    await (gh.sleep ?? pause)(3_000);
+    pull = await read();
+  }
+  return pull;
+}
+
 /** Whether the pull request can merge now, and why not. `author` is the scanner's own login. */
 export async function verdict(gh: GitHub, number: number, author: string): Promise<Verdict> {
-  const pull = await get<PullJson>(gh, `/pulls/${number}`, "reading the pull request");
+  const pull = await readPull(gh, number);
   const sha = pull.head.sha;
   const conflict = pull.mergeable === false;
   const say = (state: Verdict["state"], reason: string): Verdict => ({
@@ -120,12 +139,17 @@ export async function verdict(gh: GitHub, number: number, author: string): Promi
     `/actions/runs?head_sha=${sha}&event=pull_request&per_page=100`,
     "listing workflow runs",
   );
+  // a pull request from a fork can have the same head commit; its runs say nothing about this one
+  const own = runs.filter(
+    (r) => r.head_repository?.full_name === gh.repo && r.head_branch === pull.head.ref,
+  );
   const newest = (path: string) =>
-    runs.filter((r) => r.path === path).sort((a, b) => b.id - a.id)[0];
+    own.filter((r) => r.path === path).sort((a, b) => b.id - a.id)[0];
   const ci = newest(CI_WORKFLOW);
   const review = newest(REVIEW_WORKFLOW);
   if (conflict) return say("stuck", "it conflicts with the base branch");
-  if (ci?.status !== "completed") return say("wait", "CI has not finished");
+  if (!ci) return { ...say("wait", "CI has not started"), noCi: true };
+  if (ci.status !== "completed") return say("wait", "CI has not finished");
   if (ci.conclusion !== "success") return say("stuck", `CI ended with ${ci.conclusion}`);
   const trusted = ([login, r]: [string, ReviewJson]) =>
     login === REVIEWER || MAINTAINERS.includes(r.author_association);
@@ -202,7 +226,8 @@ export async function settle(
       return;
     }
     log(`#${pull.number}: left open: ${v.reason}`);
-    if (v.state === "stuck") {
+    // a pull request from an earlier run whose CI never started will not start on its own
+    if (v.state === "stuck" || v.noCi) {
       out.stuck.push(pull);
       out.conflict ||= v.conflict;
     } else out.held.push(pull);
@@ -235,7 +260,7 @@ export async function mergeWhenReady(
   const now = options.now ?? Date.now;
   const log = options.log ?? console.log;
   const pollMs = options.pollMs ?? 30_000;
-  const sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const sleep = options.sleep ?? pause;
   for (;;) {
     const v = await verdict(gh, number, author);
     if (v.state === "merge") {
