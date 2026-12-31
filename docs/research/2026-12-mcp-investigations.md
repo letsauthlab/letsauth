@@ -389,7 +389,7 @@ Each step is one spec and leaves the site working. Later steps depend on earlier
 
 | Step | Spec | Contents | Done when |
 |---|---|---|---|
-| 0 | 027 for the pipeline, none for the corrections | Merge the 23 scanner pull requests and let later ones merge on their own; renew the reviewer's credential; retry failed requests and change the append rule; follow `robots.txt` in the passive scan; correct the two citations, the CIMD draft and the stale endpoints; delete the stray `undefined/` folder | `main` holds this week's observations, and a night without changes opens no pull request |
+| 0 | 027 for the pipeline, 028 for `robots.txt`, none for the corrections | Merge the 23 scanner pull requests and let later ones merge on their own; renew the reviewer's credential; retry failed requests and change the append rule; follow `robots.txt` in the passive scan; correct the two citations, the CIMD draft and the stale endpoints; delete the stray `undefined/` folder | `main` holds this week's observations, and a night without changes opens no pull request |
 | 1 | 022 Passive signals | The unused metadata fields, all issuers, Server Card and catalogue; include `auth: none` servers | Every listed server has a scan, with at most two more requests, plus the metadata of further issuers |
 | 2 | 023 Core MCP and surface records | The model changes above and the pages that show them | The validator accepts a hand-written surface record and the server page renders it |
 | 3 | 024 Anonymous probe | Probe, `robots.txt`, `probing.txt`, weekly job, `listChanged`, tool metadata | All 52 servers have a `tools/list` value or a stated reason for `unknown` |

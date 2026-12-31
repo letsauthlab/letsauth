@@ -45,8 +45,11 @@ export const ENDPOINT_LADDER: readonly EndpointStep[] = [
   },
 ];
 
-/** The most requests one scan can make: PRM (2), the endpoint ladder, the pointer (1), the AS (3). */
-export const MAX_REQUESTS = 2 + ENDPOINT_LADDER.length + 1 + 3;
+/**
+ * The most requests one scan can make: PRM (2), the endpoint ladder, the pointer (1), the AS (3),
+ * and one robots.txt for each host those can be on: the server's, the pointer's, the AS's (028).
+ */
+export const MAX_REQUESTS = 2 + ENDPOINT_LADDER.length + 1 + 3 + 3;
 
 /**
  * A note for the maintainer when the listed URL itself looks wrong: every step of the ladder got

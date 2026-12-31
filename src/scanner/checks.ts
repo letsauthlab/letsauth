@@ -16,6 +16,7 @@ const EVIDENCE_MAX = 300;
 
 function httpWord(rec: RequestRecord | undefined): string {
   if (!rec) return "no request";
+  if (rec.notSent) return `not requested (${rec.detail})`;
   if (rec.error === "refused") return `refused (${rec.detail})`;
   if (rec.status === null) return rec.error ?? "no response";
   if (rec.error === "server-error" || rec.error === "redirect" || rec.error === "too-large") {
@@ -240,6 +241,15 @@ const CHALLENGE_UNKNOWN = strategy(
   (probe) => {
     const rec = probe.challengeLast;
     const url = rec?.url ?? probe.target;
+    if (rec?.notSent) {
+      return unlessReached(
+        {
+          status: "unknown",
+          evidence: evidence(url, rec, "the challenge was not read, nothing to judge"),
+        },
+        probe.endpointRequests,
+      );
+    }
     if (probe.challengeOutcome === "error") {
       return unlessReached(
         {
@@ -474,9 +484,11 @@ export const CHECK_STRATEGIES: Record<string, readonly Strategy[]> = {
           evidence: evidence(
             prm.url,
             rec,
-            probe.as?.scopesSupported?.includes("offline_access")
-              ? "scopes_supported: absent; the authorization server offers offline_access, and whether this server requests it is not advertised"
-              : "scopes_supported: absent, so no scope is advertised to judge",
+            probe.challengeLast?.notSent
+              ? `scopes_supported: absent; the endpoint's challenge might name scopes and was ${httpWord(probe.challengeLast)}`
+              : probe.as?.scopesSupported?.includes("offline_access")
+                ? "scopes_supported: absent; the authorization server offers offline_access, and whether this server requests it is not advertised"
+                : "scopes_supported: absent, so no scope is advertised to judge",
           ),
         },
         // the endpoint's challenge might have named the scopes

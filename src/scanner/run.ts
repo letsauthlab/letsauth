@@ -1,5 +1,5 @@
 import { isTransient } from "./fetch";
-import type { AsCacheEntry } from "./probe";
+import type { ProbeOptions } from "./probe";
 import type { Report } from "./report";
 
 /**
@@ -20,9 +20,12 @@ export function unreachedHosts(report: Report): string[] {
   return [...out].map(([host, why]) => `${host} (${why})`);
 }
 
+/** What the servers of one round share. A new round starts empty, so a failure is not reused. */
+export type RoundCaches = Required<Pick<ProbeOptions, "asCache" | "robotsCache">>;
+
 export interface RunOptions<T> {
-  /** One scan; throws when the target is refused. The cache is per round, so a failure is not reused. */
-  scan: (target: T, asCache: Map<string, AsCacheEntry>) => Promise<Report>;
+  /** One scan; throws when the target is refused. */
+  scan: (target: T, caches: RoundCaches) => Promise<Report>;
   /** Called once per target with its final report, or with the error that ended it. */
   done: (target: T, result: Report | Error) => void;
   /** The pause before the second look. */
@@ -33,12 +36,12 @@ export interface RunOptions<T> {
 export async function scanTargets<T>(targets: readonly T[], options: RunOptions<T>): Promise<void> {
   const sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   const round = async (list: readonly T[], last: boolean): Promise<T[]> => {
-    const asCache = new Map<string, AsCacheEntry>();
+    const caches: RoundCaches = { asCache: new Map(), robotsCache: new Map() };
     const again: T[] = [];
     for (const target of list) {
       let result: Report | Error;
       try {
-        result = await options.scan(target, asCache);
+        result = await options.scan(target, caches);
       } catch (error) {
         result = error instanceof Error ? error : new Error(String(error));
       }

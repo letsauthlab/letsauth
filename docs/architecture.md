@@ -127,13 +127,14 @@ tests/
 
 ## The scanner
 
-The scanner is the one backend and the only code that contacts third-party servers. It reads
-public OAuth metadata (the protected-resource and authorization-server well-known documents and
-the `WWW-Authenticate` challenge), never a token, a body or an authorization flow, and judges each
-passively observable requirement of the current MCP Authorization revision. It runs in exactly
-one place: a Scaleway Serverless Job in an EU region, every night, from the image `Dockerfile`
-builds. A run writes observations and opens one pull request; nothing on the site triggers a
-scan. [`scanner.md`](scanner.md) has the request list, the summary and the job.
+The scanner is the one backend and the only code that contacts third-party servers. It reads public
+OAuth metadata (the protected-resource and authorization-server well-known documents and the
+`WWW-Authenticate` challenge) as far as each host's `robots.txt` allows, never a token, a body or an
+authorization flow, and judges each passively observable requirement of the current MCP
+Authorization revision. It runs in exactly one place: a Scaleway Serverless Job in an EU region,
+every night, from the image `Dockerfile` builds. A run writes observations and opens one pull
+request; nothing on the site triggers a scan. [`scanner.md`](scanner.md) has the request list, the
+summary and the job.
 
 ## Hosting and delivery
 

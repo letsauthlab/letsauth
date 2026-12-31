@@ -74,8 +74,15 @@ test.describe("scanner index (US2)", () => {
   test("shows the request ladder of one scan, in order", async ({ page }) => {
     await page.goto("/mcp/scanner/");
     const lines = page.locator(".how .transcript > li");
-    await expect(lines.first()).toContainText("/.well-known/oauth-protected-resource/mcp");
+    await expect(lines.first()).toContainText("https://mcp.example.com/robots.txt");
+    await expect(lines.nth(1)).toContainText("/.well-known/oauth-protected-resource/mcp");
     await expect(lines.filter({ hasText: "POST" })).toHaveCount(1);
+  });
+
+  test("tells an operator how to opt out in robots.txt (028)", async ({ page }) => {
+    await page.goto("/mcp/scanner/");
+    const rule = page.locator("pre", { hasText: "User-agent:" });
+    await expect(rule).toHaveText("User-agent: letsauth-scanner\nDisallow: /");
   });
 
   test("lists every requirement the scanner does not check", async ({ page }) => {

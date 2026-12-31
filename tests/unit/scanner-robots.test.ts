@@ -1,0 +1,461 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { currentRevision } from "@/lib/atlas";
+import { type Dataset, getDataset } from "@/lib/data";
+import { latestScan, requestLadder } from "@/lib/scanner";
+import {
+  type Fetcher,
+  type Fixture,
+  type FixtureResponse,
+  recordingFetcher,
+} from "@/scanner/fetch";
+import { toAppend, unreachedNote } from "@/scanner/observations";
+import { type Report, scan } from "@/scanner/report";
+import { disallowedBy, parseRobots } from "@/scanner/robots";
+import { cutShort, scanTargets } from "@/scanner/run";
+import { SCANNER_NAME, USER_AGENT } from "@/scanner/version";
+import type { Observation } from "@/schema";
+
+/** Whether `agent` may request `path` under `text`. */
+const may = (text: string, path: string, agent = "ExampleBot") =>
+  disallowedBy(parseRobots(text, agent), `https://www.example.com${path}`) === undefined;
+
+const lines = (...all: string[]) => all.join("\n");
+
+describe("the scanner's product token (RFC 9309 §2.2.1)", () => {
+  it("holds only letters, hyphens and underscores and is part of the User-Agent header", () => {
+    expect(SCANNER_NAME).toMatch(/^[A-Za-z_-]+$/);
+    expect(USER_AGENT).toContain(SCANNER_NAME);
+  });
+});
+
+describe("which group applies (RFC 9309 §2.2.1)", () => {
+  it("merges every group that names the token, whatever its case", () => {
+    const text = lines(
+      "user-agent: ExampleBot",
+      "disallow: /foo",
+      "disallow: /bar",
+      "",
+      "User-Agent: examplebot",
+      "Disallow: /baz",
+    );
+    for (const path of ["/foo", "/bar", "/baz"]) expect(may(text, path), path).toBe(false);
+    expect(may(text, "/qux")).toBe(true);
+  });
+
+  it("falls back to the group for * only when none names the token", () => {
+    const text = lines(
+      "user-agent: *",
+      "disallow: /foo",
+      "disallow: /bar",
+      "",
+      "user-agent: BazBot",
+      "disallow: /baz",
+    );
+    expect(may(text, "/foo")).toBe(false);
+    expect(may(text, "/baz")).toBe(true);
+    expect(may(text, "/foo", "BazBot")).toBe(true);
+    expect(may(text, "/baz", "BazBot")).toBe(false);
+  });
+
+  it("lets a group without rules allow everything", () => {
+    const text = lines("User-agent: *", "Disallow: /", "User-agent: ExampleBot");
+    expect(may(text, "/mcp")).toBe(true);
+    expect(may(text, "/mcp", "OtherBot")).toBe(false);
+  });
+
+  it("applies no rule without a matching group, and ignores rules outside a group", () => {
+    expect(may("", "/mcp")).toBe(true);
+    expect(may("Disallow: /", "/mcp")).toBe(true);
+    expect(may(lines("User-agent: BazBot", "Disallow: /"), "/mcp")).toBe(true);
+  });
+
+  it("does not take a longer or shorter name for the token", () => {
+    expect(may(lines("User-agent: ExampleBot-News", "Disallow: /"), "/mcp")).toBe(true);
+    expect(may(lines("User-agent: Example", "Disallow: /"), "/mcp")).toBe(true);
+    // a version after the token is a common mistake; the name still says who is meant
+    expect(may(lines("User-agent: ExampleBot/1.0", "Disallow: /"), "/mcp")).toBe(false);
+  });
+
+  it("is not split by records of other kinds (§2.2.4)", () => {
+    const text = lines(
+      "User-agent: ExampleBot",
+      "Crawl-delay: 5",
+      "Sitemap: https://www.example.com/sitemap.xml",
+      "User-agent: BazBot",
+      "Disallow: /a",
+      "Sitemap: https://www.example.com/sitemap2.xml",
+      "Disallow: /b",
+    );
+    for (const agent of ["ExampleBot", "BazBot"])
+      for (const path of ["/a", "/b"]) expect(may(text, path, agent), agent + path).toBe(false);
+  });
+});
+
+describe("which rule decides (RFC 9309 §2.2.2)", () => {
+  it("takes the longest match, whatever the order (§5.2)", () => {
+    const text = lines(
+      "User-Agent: foobot",
+      "Allow: /example/page/",
+      "Disallow: /example/page/disallowed.gif",
+    );
+    expect(may(text, "/example/page/disallowed.gif", "foobot")).toBe(false);
+    expect(may(text, "/example/page/", "foobot")).toBe(true);
+  });
+
+  it("prefers Allow when both are equally long", () => {
+    for (const rules of [
+      ["Allow: /mcp", "Disallow: /mcp"],
+      ["Disallow: /mcp", "Allow: /mcp"],
+    ])
+      expect(may(lines("User-agent: *", ...rules), "/mcp")).toBe(true);
+  });
+
+  it("matches from the start of the path, case-sensitively, and includes the query", () => {
+    const text = lines("User-agent: *", "Disallow: /mcp?full");
+    expect(may(text, "/mcp?full=1")).toBe(false);
+    expect(may(text, "/mcp")).toBe(true);
+    expect(may(text, "/MCP?full=1")).toBe(true);
+    expect(may(text, "/v1/mcp?full=1")).toBe(true);
+  });
+
+  it("takes an empty Disallow for no rule and always allows /robots.txt", () => {
+    expect(may(lines("User-agent: *", "Disallow:"), "/mcp")).toBe(true);
+    expect(may(lines("User-agent: *", "Disallow: /"), "/robots.txt")).toBe(true);
+  });
+
+  it.each([
+    ["/foo/bar?baz=quz", "/foo/bar?baz=quz"],
+    ["/foo/bar/ツ", "/foo/bar/%E3%83%84"],
+    ["/foo/bar/%E3%83%84", "/foo/bar/ツ"],
+    ["/foo/bar/%e3%83%84", "/foo/bar/%E3%83%84"],
+    ["/foo/bar/%62%61%7A", "/foo/bar/baz"],
+    ["/foo/bar/baz", "/foo/bar/%62%61%7A"],
+  ])("compares one spelling of a path: %s and %s (figure 4)", (pattern, path) => {
+    expect(may(lines("User-agent: *", `Disallow: ${pattern}`), path)).toBe(false);
+  });
+});
+
+describe("special characters (RFC 9309 §2.2.3)", () => {
+  it.each([
+    ["/this/path/exactly$", "/this/path/exactly", false],
+    ["/this/path/exactly$", "/this/path/exactly/not", true],
+    ["/this/*/exactly", "/this/a/b/exactly", false],
+    ["/this/*/exactly", "/this/exactly", true],
+    ["*.gif$", "/a/b.gif", false],
+    ["*.gif$", "/a/b.gif?x", true],
+    ["/a*b*c$", "/abcbc", false],
+    ["/a*b*c$", "/abcb", true],
+    ["/ab*b$", "/ab", true],
+    ["/*", "/mcp", false],
+    ["/path/file-with-a-%2A.html", "/path/file-with-a-*.html", false],
+    ["/path/file-with-a-%2A.html", "/path/file-with-a-b.html", true],
+    ["/path/foo-%24", "/path/foo-$", false],
+    ["/a$b", "/a$b", false],
+  ])("%s against %s", (pattern, path, allowed) => {
+    expect(may(lines("User-agent: *", `Disallow: ${pattern}`), path)).toBe(allowed);
+  });
+
+  it("drops comments", () => {
+    const text = lines("# all", "User-agent: * # everyone", "Disallow: /mcp # not here", "#x: y");
+    expect(may(text, "/mcp")).toBe(false);
+    expect(may(text, "/other")).toBe(true);
+  });
+
+  it("stays fast on a hostile pattern", () => {
+    const text = lines("User-agent: *", ...Array(200).fill(`Disallow: /${"*a".repeat(2_000)}b`));
+    const start = performance.now();
+    expect(may(text, `/${"a".repeat(4_000)}`)).toBe(true);
+    expect(performance.now() - start).toBeLessThan(2_000);
+  });
+});
+
+describe("the RFC's simple example (§5.1)", () => {
+  const text = lines(
+    "            User-Agent: *",
+    "            Disallow: *.gif$",
+    "            Disallow: /example/",
+    "            Allow: /publications/",
+    "",
+    "            User-Agent: foobot",
+    "            Disallow:/",
+    "            Allow:/example/page.html",
+    "            Allow:/example/allowed.gif",
+    "",
+    "            User-Agent: barbot",
+    "            User-Agent: bazbot",
+    "            Disallow: /example/page.html",
+    "",
+    "            User-Agent: quxbot",
+    "",
+  );
+  it.each([
+    ["anybot", "/publications/x", true],
+    ["anybot", "/example/x", false],
+    ["anybot", "/x.gif", false],
+    ["foobot", "/example/page.html", true],
+    ["foobot", "/example/allowed.gif", true],
+    ["foobot", "/publications/x", false],
+    ["barbot", "/example/page.html", false],
+    ["bazbot", "/example/page.html", false],
+    ["bazbot", "/example/x", true],
+    ["quxbot", "/example/page.html", true],
+  ])("%s on %s", (agent, path, allowed) => {
+    expect(may(text, path, agent)).toBe(allowed);
+  });
+
+  it("reads the same with any line ending and a byte order mark", () => {
+    for (const eol of ["\r\n", "\r"]) {
+      const other = `\uFEFF${text.replaceAll("\n", eol)}`;
+      expect(may(other, "/example/x", "anybot")).toBe(false);
+      expect(may(other, "/example/page.html", "foobot")).toBe(true);
+    }
+  });
+
+  it("finds no rule in a web page answered in its place", () => {
+    expect(may("<!doctype html>\n<title>Sign in: Example</title><p>User-agent</p>", "/mcp")).toBe(
+      true,
+    );
+  });
+});
+
+const base = getDataset();
+const revision = currentRevision(base).id;
+const listed = base.servers.find((s) => !s.withdrawn && s.transport !== "stdio-only");
+if (!listed) throw new Error("no server");
+
+const HOST = "https://mcp.example.com";
+const AUTH = "https://auth.example.com";
+const TARGET = `${HOST}/mcp`;
+const PRM = `${HOST}/.well-known/oauth-protected-resource`;
+const POINTER = `${HOST}/oauth/prm.json`;
+
+const load = (name: string) =>
+  JSON.parse(
+    readFileSync(resolve(__dirname, `../fixtures/scanner/${name}.json`), "utf8"),
+  ) as Fixture;
+
+const rules = (...all: string[]): FixtureResponse => ({ body: lines("User-agent: *", ...all) });
+
+/** One scan of a recorded server, with the given `robots.txt` answers by origin. */
+async function scanned(
+  name: string,
+  robots: Record<string, FixtureResponse>,
+  now = "2026-12-31T02:17:00Z",
+) {
+  const f = load(name);
+  for (const [origin, r] of Object.entries(robots)) f.responses[`${origin}/robots.txt`] = r;
+  const fetcher = recordingFetcher(f);
+  const report = await scan({ url: f.target, serverId: listed?.id }, base, { fetcher, now });
+  const cells = Object.fromEntries(report.checks.map((c) => [c.feature, c]));
+  const asked = fetcher.requests.filter((u) => !u.endsWith("/robots.txt"));
+  return { report, cells, asked, requests: fetcher.requests };
+}
+const cell = (r: { cells: Record<string, Report["checks"][number]> }, id: string) => {
+  const c = r.cells[id];
+  if (!c) throw new Error(`no cell ${id}`);
+  return c;
+};
+const only = (observations: Observation[]): Dataset => ({
+  ...base,
+  observations,
+  locations: undefined,
+});
+
+describe("a scan follows robots.txt (spec 028)", () => {
+  it("changes nothing for a server that allows it", async () => {
+    const plain = await scanned("complete", {});
+    const allowed = await scanned("complete", {
+      [HOST]: rules("Disallow: /admin", "Allow: /mcp"),
+      [AUTH]: rules("Disallow:"),
+    });
+    const said = (r: typeof plain) => r.report.checks.map((c) => [c.feature, c.status, c.evidence]);
+    expect(said(allowed)).toEqual(said(plain));
+    expect(toAppend(allowed.report, only(plain.report.observations))).toEqual([]);
+  });
+
+  it("does not ask a disallowed endpoint; what the metadata says is still judged", async () => {
+    const before = await scanned("complete", {});
+    const r = await scanned(
+      "complete",
+      { [HOST]: rules("Disallow: /mcp") },
+      "2027-01-01T02:17:00Z",
+    );
+    expect(r.asked.some((u) => u.endsWith(TARGET))).toBe(false);
+    for (const id of ["mcp.prm.www-authenticate", "mcp.rs.scope-challenge"]) {
+      expect(cell(r, id)).toMatchObject({
+        status: "unknown",
+        evidence: `${TARGET} — not requested (robots.txt: "Disallow: /mcp" for *); the challenge was not read, nothing to judge`,
+      });
+      expect(cell(r, id).unreached).toBeUndefined();
+    }
+    // nothing else moved, and the two cells replace what stood there, once
+    const changed = toAppend(r.report, only(before.report.observations));
+    expect(changed.map((o) => o.feature).sort()).toEqual([
+      "mcp.prm.www-authenticate",
+      "mcp.rs.scope-challenge",
+    ]);
+    const now = [...before.report.observations, ...changed];
+    expect(toAppend(r.report, only(now))).toEqual([]);
+  });
+
+  it("lets a group for the scanner open what * closes, and close what * opens", async () => {
+    const own = (...all: string[]): FixtureResponse => ({
+      body: lines("User-agent: *", "Disallow: /", `User-agent: ${SCANNER_NAME}`, ...all),
+    });
+    expect((await scanned("complete", { [HOST]: own("Allow: /") })).asked).toContain(TARGET);
+    const closed = await scanned("complete", { [HOST]: own("Disallow: /mcp") });
+    expect(cell(closed, "mcp.rs.scope-challenge").evidence).toContain(`for ${SCANNER_NAME})`);
+  });
+
+  it("asks nothing but robots.txt when a host disallows everything, and calls nothing unsupported", async () => {
+    const r = await scanned("complete", { [HOST]: rules("Disallow: /") });
+    expect(r.requests).toEqual([`${HOST}/robots.txt`]);
+    expect(cutShort(r.report)).toBe(false);
+    for (const c of r.report.checks) {
+      expect(c.status, c.feature).toBe("unknown");
+      expect(c.evidence, c.feature).toContain("not requested (robots.txt: ");
+      expect(c.evidence.length, c.feature).toBeLessThanOrEqual(300);
+    }
+  });
+
+  it("does not go on to the root location when the first one is disallowed", async () => {
+    const r = await scanned("root-prm", { [HOST]: rules("Disallow: /.well-known/*/mcp") });
+    expect(r.asked).not.toContain(PRM);
+    for (const id of ["mcp.prm", "mcp.prm.well-known"])
+      expect(cell(r, id).status, id).toBe("unknown");
+  });
+
+  it("still follows the challenge when the well-known locations are disallowed", async () => {
+    const r = await scanned("challenge-pointer", { [HOST]: rules("Disallow: /.well-known/") });
+    expect(r.asked).toEqual([TARGET, POINTER, `${AUTH}/.well-known/oauth-authorization-server`]);
+    expect(cell(r, "mcp.prm").status).toBe("supported");
+    expect(cell(r, "mcp.prm.well-known").status).toBe("unknown");
+  });
+
+  it("does not call metadata missing when the endpoint that could point at it was not asked", async () => {
+    for (const name of ["no-prm", "challenge-pointer"]) {
+      const r = await scanned(name, { [HOST]: rules("Disallow: /mcp") });
+      expect(cell(r, "mcp.prm").status, name).toBe("unknown");
+      expect(cell(r, "mcp.prm").evidence, name).toContain("not requested");
+    }
+  });
+
+  it("does not fetch a disallowed pointer or authorization server", async () => {
+    const pointer = await scanned("challenge-pointer", { [HOST]: rules("Disallow: /oauth/") });
+    expect(pointer.asked).not.toContain(POINTER);
+    expect(cell(pointer, "mcp.prm").status).toBe("unknown");
+
+    const auth = await scanned("complete", { [AUTH]: rules("Disallow: /.well-known/") });
+    expect(auth.asked.some((u) => u.startsWith(AUTH))).toBe(false);
+    for (const [id, c] of Object.entries(auth.cells)) {
+      if (id.startsWith("mcp.as.")) expect(c.status, id).toBe("unknown");
+      else expect(c.status, id).toBe("supported");
+    }
+  });
+
+  it("says when scopes might be in a challenge it may not read", async () => {
+    const r = await scanned("challenge-scope-offline", { [HOST]: rules("Disallow: /mcp") });
+    expect(cell(r, "mcp.prm.no-offline-access")).toMatchObject({ status: "unknown" });
+    expect(cell(r, "mcp.prm.no-offline-access").evidence).toContain("not requested");
+  });
+
+  it("shortens a long pattern in the evidence", async () => {
+    const r = await scanned("complete", { [HOST]: rules(`Disallow: /mcp${"*".repeat(200)}`) });
+    expect(cell(r, "mcp.rs.scope-challenge").evidence).toContain(
+      `"Disallow: /mcp${"*".repeat(55)}…" for *); the challenge was not read`,
+    );
+  });
+});
+
+describe("a robots.txt that cannot be read (spec 028)", () => {
+  it.each([
+    [{ status: 503 }, "robots.txt: HTTP 503"],
+    [{ status: 429 }, "robots.txt: HTTP 429"],
+    [{ error: "timeout" }, "robots.txt: timed out"],
+    [{ error: "connection" }, "robots.txt: ECONNREFUSED"],
+  ] as [FixtureResponse, string][])(
+    "%j: nothing is requested, known cells stay, the summary names the host",
+    async (answer, why) => {
+      const seen = only((await scanned("complete", {})).report.observations);
+      const r = await scanned("complete", { [HOST]: answer });
+      expect(r.requests).toEqual([`${HOST}/robots.txt`]);
+      expect(cutShort(r.report)).toBe(true);
+      expect(toAppend(r.report, seen)).toEqual([]);
+      expect(unreachedNote(r.report, [])).toContain(`mcp.example.com (${why})`);
+      for (const c of r.report.checks) expect(c.evidence).toContain(`not requested (${why})`);
+    },
+  );
+
+  it.each([
+    [{ error: "tls" }, "CERT_HAS_EXPIRED"],
+    [{ status: 302, headers: { location: "http://x.example/" } }, "not followed to http://x"],
+  ] as [FixtureResponse, string][])("%j is a definite answer", async (answer, why) => {
+    const r = await scanned("complete", { [HOST]: answer });
+    expect(r.requests).toEqual([`${HOST}/robots.txt`]);
+    expect(cutShort(r.report)).toBe(false);
+    expect(cell(r, "mcp.prm").status).toBe("unknown");
+    expect(cell(r, "mcp.prm").evidence).toContain(why);
+  });
+
+  it("scans as before when there is no file", async () => {
+    for (const status of [401, 403, 404]) {
+      const r = await scanned("complete", { [HOST]: { status }, [AUTH]: { status } });
+      expect(cell(r, "mcp.as.metadata").status).toBe("supported");
+    }
+  });
+});
+
+describe("one run over several servers (spec 028)", () => {
+  it("reads a shared host's robots.txt once per round, and again at the second look", async () => {
+    const f = load("complete");
+    let down = true;
+    const recorded = recordingFetcher(f);
+    const asked: string[] = [];
+    const fetcher: Fetcher = async (url, mode, rule) => {
+      asked.push(url);
+      if (url === `${AUTH}/robots.txt` && down)
+        return { url, kind: "error", status: 503, error: "server-error", detail: "HTTP 503" };
+      return recorded(url, mode, rule);
+    };
+    const done: Report[] = [];
+    await scanTargets(["first", "second"], {
+      scan: (_, caches) => scan({ url: f.target }, base, { fetcher, ...caches }),
+      done: (_, result) => {
+        if (!(result instanceof Error)) done.push(result);
+      },
+      pauseMs: 0,
+      sleep: async () => {
+        expect(asked.filter((u) => u === `${AUTH}/robots.txt`)).toHaveLength(1);
+        expect(asked.filter((u) => u === `${HOST}/robots.txt`)).toHaveLength(1);
+        down = false;
+      },
+    });
+    expect(asked.filter((u) => u === `${AUTH}/robots.txt`)).toHaveLength(2);
+    expect(done).toHaveLength(2);
+    for (const report of done)
+      expect(report.checks.find((c) => c.feature === "mcp.as.metadata")?.status).toBe("supported");
+  });
+});
+
+describe("the server page's request list (spec 028)", () => {
+  it("shows what was not requested as such", async () => {
+    const r = await scanned("complete", { [HOST]: rules("Disallow: /mcp") });
+    const server = { ...listed, url: TARGET };
+    const ladder = requestLadder(latestScan(only(r.report.observations), server, revision));
+    expect(ladder.find((l) => l.url === TARGET)).toEqual({
+      method: "GET",
+      url: TARGET,
+      answer: "not requested, robots.txt",
+      read: ["nothing"],
+    });
+    expect(ladder[0]).toMatchObject({ answer: "HTTP 200" });
+
+    // the endpoint named inside another cell's evidence reads the same way
+    const none = await scanned("no-prm", { [HOST]: rules("Disallow: /mcp") });
+    const line = requestLadder(latestScan(only(none.report.observations), server, revision));
+    expect(line.filter((l) => l.url === TARGET)).toHaveLength(1);
+    expect(line.find((l) => l.url === TARGET)?.answer).toBe("not requested, robots.txt");
+  });
+});

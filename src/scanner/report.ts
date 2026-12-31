@@ -8,12 +8,10 @@ import type {
   ObservationStatus,
 } from "../schema";
 import { runChecks } from "./checks";
-import type { Fetcher } from "./fetch";
-import type { Guard } from "./guard";
 import {
-  type AsCacheEntry,
   type PrmLocation,
   type Probe,
+  type ProbeOptions,
   probe,
   type RequestRecord,
 } from "./probe";
@@ -140,12 +138,9 @@ export interface ScanTarget {
   serverId?: string;
 }
 
-export interface ScanOptions {
-  fetcher: Fetcher;
-  guard?: Guard;
+export interface ScanOptions extends ProbeOptions {
   /** The run's timestamp; one per run so every observation of a run shares it. */
   now?: string;
-  asCache?: Map<string, AsCacheEntry>;
   /** Defaults to the current revision of the MCP Authorization spec. */
   revisionId?: string;
 }
@@ -202,11 +197,7 @@ export async function scan(
   if (!revision) throw new Error(`revision "${revisionId}" of "${spec.id}" not found`);
   const now = options.now ?? stamp();
   const features = passiveFeatures(data, revisionId);
-  const p = await probe(target.url, {
-    fetcher: options.fetcher,
-    guard: options.guard,
-    asCache: options.asCache,
-  });
+  const p = await probe(target.url, options);
   const runs = runChecks(p, features);
   const checks: CheckResult[] = runs.map(({ feature, outcome }) => {
     const entry = featureInRevision(feature, revisionId);

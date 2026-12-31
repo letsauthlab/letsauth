@@ -12,7 +12,9 @@ run is a pull request against this repository.
 
 ## What it reads, and never does
 
-For a server URL `https://h/p` it fetches, with `GET` over HTTPS and no credentials:
+Before the first request to a host it reads that host's `robots.txt` and follows it
+([below](#robotstxt)). For a server URL `https://h/p` it then fetches, with `GET` over HTTPS and no
+credentials:
 
 1. `https://h/.well-known/oauth-protected-resource/p` (RFC 9728, path-aware), then
    `https://h/.well-known/oauth-protected-resource` (root);
@@ -36,14 +38,40 @@ For a server URL `https://h/p` it fetches, with `GET` over HTTPS and no credenti
    `/.well-known/oauth-authorization-server<path>`, `/.well-known/openid-configuration<path>` and
    `<path>/.well-known/openid-configuration` (the three locations the MCP specification names).
 
-That is all: at most eight requests, never with a token, never a body sent, never a protocol
+That is all: at most eleven requests, three of them for `robots.txt`, never with a token, never a body sent, never a protocol
 message, never an authorization flow. The request to the endpoint reads what the specification requires
 the server to tell every client without a token; `specs/008-discovery-challenge/spec.md` says
 why that is still a passive scan under the constitution. Redirects are followed only to the same
-host over HTTPS. URLs that are not
+host over HTTPS; only those of a `robots.txt` may lead to another host. URLs that are not
 HTTPS, carry credentials or a port, name an IP address or a local name, or resolve to a private
 address are refused, whether they are a listed server's URL or an issuer found in metadata. The
 `User-Agent` is `letsauth-scanner/<version> (+https://letsauth.eu/mcp/scanner/)`.
+
+### robots.txt
+
+The scanner follows RFC 9309 (spec 028, `src/scanner/robots.ts`), in the nightly job and when a
+contributor runs `pnpm scan`; there is no option to switch it off. A group for `letsauth-scanner`
+applies, else the one for `*`. The file is read once per host and run. What it disallows is not
+requested, and a cell that needed it becomes `unknown` with the rule in its evidence:
+
+```
+https://h/p — not requested (robots.txt: "Disallow: /p" for *); the challenge was not read, nothing to judge
+```
+
+This replaces the status that stood there, because nobody checks it any more. A person can record
+what the documentation says; that observation stands, as [the append rule](#running-it) says.
+
+| `robots.txt` answers | The scanner |
+|---|---|
+| 2xx | follows it; a page without rules allows everything |
+| 4xx except 429, more than five redirects, a redirect without a target | scans as if there were no rules |
+| 429, 5xx, timeout, no connection | requests nothing from this host, tries again at the end of the run, and leaves known cells as last observed; the run summary names the host |
+| TLS failure, a redirect to plain HTTP or a private address, a compressed file (the scanner asks for plain text) | requests nothing from this host; `unknown` with that reason |
+
+A host whose `robots.txt` answers 5xx every night is therefore never scanned. The summary's Notes
+show it as `could not reach h (robots.txt: HTTP 500)`.
+
+### Statuses
 
 Every status is decided by the table in `specs/004-scanner/data-model.md` (the challenge row is
 in `specs/008-discovery-challenge/data-model.md`). A document that could
@@ -233,7 +261,7 @@ apply.
 
 **Reviewing a scanner pull request** that is held. Open each evidence URL in the diff; it is the metadata
 document that decided the status. `unknown` means the scanner could not tell (the evidence names
-the failure), not that the feature is missing. A wrong status is never fixed by editing the
+the failure, or the `robots.txt` rule), not that the feature is missing. A wrong status is never fixed by editing the
 entry: fix the check in `src/scanner/checks.ts`, bump `SCANNER_VERSION`, and the next run
 re-observes every cell.
 
@@ -317,7 +345,14 @@ to see their server's scan asks for it to be listed; a contributor who wants fre
 
 ## Opting out
 
-A server owner who does not want their server scanned withdraws it from the atlas through the
+A server owner who does not want their server scanned says so in its `robots.txt`:
+
+```
+User-agent: letsauth-scanner
+Disallow: /
+```
+
+To take the server off the atlas as well, they withdraw it through the
 [issue form](https://github.com/letsauthlab/letsauth/issues/new?template=observation.yml) ("withdraw
 my server"); a withdrawn server is never contacted again. The scanner only ever reads what a
 server publishes for every client, the well-known documents and the challenge it sends to anyone
