@@ -66,9 +66,9 @@ const ladder = [
   <div class="wrap">
     <Crumbs trail={[{ href: "/", label: "Matrix" }]} current="Scanner" />
     <header class="page-head">
-      <h1>The nightly scanner</h1>
+      <h1>The weekly scanner</h1>
       <p class="lede">
-        Every night the scanner reads the public authorization metadata of each listed MCP server
+        Once a week the scanner reads the public authorization metadata of each listed MCP server
         and judges the {checks.length} requirements of MCP Authorization {revision.id} that this
         metadata can answer. It sends no token and no credentials, and starts no authorization
         flow. Its results reach the atlas as observations, by pull request.
@@ -166,8 +166,8 @@ const ladder = [
         are rows of the feature tables, marked passive scan with the metadata each one read; the
         status panel counts them per requirement level, and "What the scanner asked" lists the
         requests behind them with the answer each got. A server without a scanner
-        observation reads "not scanned": the nightly run has not yet been able to read its metadata, or
-        has not run since it was listed. Servers whose <a href="/#f-auth">auth class</a> is API
+        observation reads "not scanned": no run has been able to read its metadata yet, or none
+        has taken place since it was listed. Servers whose <a href="/#f-auth">auth class</a> is API
         key or no authentication read "no OAuth" and are not scanned; a server whose class is not yet
         stated is scanned, and the run summary says what its endpoint's answer suggests.
       </p>
@@ -177,15 +177,15 @@ const ladder = [
       <section class="prose" aria-labelledby="self-title">
         <h2 id="self-title">Run it yourself</h2>
         <p>
-          The site never scans on request. In a clone of the repository, the command the nightly
-          job runs works from your terminal too:
+          The site never scans on request. In a clone of the repository, the command the
+          scheduled job runs works from your terminal too:
         </p>
         <pre tabindex="0"><code>pnpm scan https://mcp.example.com/mcp   # any server, nothing written
 pnpm scan notion                        # a listed server by id
-pnpm scan notion --write                # append what the nightly rule would</code></pre>
+pnpm scan notion --write                # append what the scheduled run would</code></pre>
         <p>
           <code>--write</code> appends observations to <code>data/observations/&lt;id&gt;.yaml</code>{" "}
-          following the same append rule as the nightly run; open a pull request with the result.
+          following the same append rule as the scheduled run; open a pull request with the result.
           See <a href={`${repo}/blob/main/docs/scanner.md`} rel="noopener">docs/scanner.md</a>.
         </p>
       </section>

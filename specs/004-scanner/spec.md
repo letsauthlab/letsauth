@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-14
 
-**Status**: Draft · revised 2026-10-14 on the owner's decisions: no on-demand scanning, the nightly run is a Scaleway job, its deployment is a dedicated workflow
+**Status**: Draft · revised 2026-10-14 on the owner's decisions: no on-demand scanning, the nightly run is a Scaleway job, its deployment is a dedicated workflow · revised 2026-12-31 on the owner's decision: the job runs once a week. Where this spec says nightly or every night, read weekly; `docs/scanner.md` has the reason
 
 **Input**: User description: "Scanner: automates what the MCP Atlas (001) did by hand. Passive checks on public metadata, graded report, nightly PR with observations. First and only backend."
 

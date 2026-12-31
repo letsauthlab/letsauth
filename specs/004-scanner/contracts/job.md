@@ -1,4 +1,4 @@
-# Contract: The nightly job and its deployment
+# Contract: The scheduled job and its deployment
 
 The scanner runs in exactly one place: a Scaleway Serverless Job in an EU region, on a cron
 schedule, from the image the repository's `Dockerfile` builds. It produces nothing but a pull
@@ -11,7 +11,7 @@ triggered by visitors (owner decision, 2026-10-14).
 |---|---|
 | Image | `rg.<region>.scw.cloud/<namespace>/letsauth-scanner:<commit>` built from `Dockerfile` |
 | Command | `pnpm scan:nightly` (`scripts/scan-nightly.ts`) |
-| Schedule | `17 3 * * *` (03:17 UTC, once a night) |
+| Schedule | `17 3 * * 1`, Europe/Berlin (Mondays at 03:17; every night until 2026-12-31) |
 | Resources | 1 vCPU, 1 GB memory, timeout 30 minutes; no network listener; nothing persisted |
 | Environment | `SCANNER_REPO` (`letsauthlab/letsauth`), `SCANNER_BASE` (`main`) |
 | Secret | Preferred: `SCANNER_APP_ID` and `SCANNER_APP_PRIVATE_KEY` of the scanner's GitHub App; each run mints an installation token valid for one hour, limited to this repository with *Contents: write* and *Pull requests: write*, and commits and pull requests carry the App's bot identity. Fallback: `SCANNER_TOKEN`, a fine-grained token with the same scope. Stored as the job's secrets, never in the image or the repository |

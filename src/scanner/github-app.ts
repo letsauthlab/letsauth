@@ -1,5 +1,5 @@
 /**
- * The scanner's GitHub identity (docs/scanner.md, "GitHub App"): the nightly job signs a
+ * The scanner's GitHub identity (docs/scanner.md, "GitHub App"): the scheduled job signs a
  * short-lived JWT with the App's private key and exchanges it for an installation token that is
  * valid for one hour, limited to the one repository and to contents and pull requests write.
  * Commits and pull requests then show up as `<app-slug>[bot]`. `fetch` is injected for tests.

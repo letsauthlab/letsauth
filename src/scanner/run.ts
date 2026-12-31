@@ -5,7 +5,7 @@ import type { Report } from "./report";
 /**
  * The order of a run (spec 027): every target once, then one second look, after a pause, at the
  * targets where a request failed on the way (no connection, a timeout, 429 or 5xx) and left a
- * cell undecided. One more look is the whole retry: a server is asked at most twice a night.
+ * cell undecided. One more look is the whole retry: a server is asked at most twice a run.
  */
 
 /** A scan that could not judge a cell because a request failed on the way. */

@@ -18,7 +18,7 @@ export default defineConfig({
     toHaveScreenshot: {
       maxDiffPixelRatio: 0.02,
       animations: "disabled",
-      // the record line under the header names the newest observation, which moves every night
+      // the record line under the header names the newest observation, which moves with every scan
       stylePath: "tests/e2e/screenshot.css",
     },
   },

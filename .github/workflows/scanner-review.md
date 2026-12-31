@@ -1,5 +1,5 @@
 ---
-# GitHub Agentic Workflow (gh-aw, spec 018): reviews the nightly scanner's pull requests and
+# GitHub Agentic Workflow (gh-aw, spec 018): reviews the scanner's pull requests and
 # approves the ones whose every observation follows from its own evidence. The source is this
 # file; `gh aw compile` writes scanner-review.lock.yml, which is what GitHub runs. Edit this file,
 # recompile, commit both.
@@ -79,7 +79,7 @@ safe-outputs:
   submit-pull-request-review:
     max: 1
     # APPROVE when every entry holds; COMMENT otherwise, so a person decides. The workflow never
-    # requests changes and never merges; the scanner's nightly job merges what it approved once CI
+    # requests changes and never merges; the scanner's job merges what it approved once CI
     # has passed (spec 027).
     allowed-events: [APPROVE, COMMENT]
     required-title-prefix: "Scanner: "
@@ -92,7 +92,7 @@ safe-outputs:
 # Review a scanner pull request
 
 You review pull request #${{ github.event.pull_request.number }} in ${{ github.repository }}.
-It was opened by the nightly passive scanner and appends observations to
+It was opened by the passive scanner and appends observations to
 `data/observations/<server>.yaml`. Your job is to decide whether every appended observation follows
 from its own evidence under the scanner's rules, and to approve the pull request only when it
 does. No person has to look after you: the scanner merges a pull request you approve as soon as

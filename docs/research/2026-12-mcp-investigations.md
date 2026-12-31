@@ -223,7 +223,7 @@ the server.
 
 | Level | Sends | Who starts it | Servers |
 |---|---|---|---|
-| `passive` | What runs today | Nightly job or contributor | All with OAuth |
+| `passive` | What runs today | Weekly job or contributor | All with OAuth |
 | `anonymous` | MCP requests without credentials | Weekly job or contributor | All, unless `robots.txt` or an opt-out says no |
 | `signed-in` | The same list requests with a token for a test account | Contributor only, one server at a time | Those whose terms allow it |
 

@@ -1,6 +1,7 @@
 /**
- * The nightly run (specs/004-scanner, research R8): the command a Scaleway Serverless Job
- * executes on its cron schedule from the scanner image.
+ * The scheduled run (specs/004-scanner, research R8): the command a Scaleway Serverless Job
+ * executes on its cron schedule, once a week, from the scanner image. The file, the command and
+ * the module keep the name from when it ran every night, because the job definition calls it.
  *
  *   SCANNER_APP_ID, SCANNER_APP_PRIVATE_KEY
  *                     preferred: the scanner's GitHub App. Each run mints an installation token
@@ -111,7 +112,7 @@ async function credentials(): Promise<Credentials> {
     };
   }
   throw new Error(
-    "neither SCANNER_APP_ID with SCANNER_APP_PRIVATE_KEY nor SCANNER_TOKEN is set; the nightly run cannot push or open a pull request",
+    "neither SCANNER_APP_ID with SCANNER_APP_PRIVATE_KEY nor SCANNER_TOKEN is set; the run cannot push or open a pull request",
   );
 }
 

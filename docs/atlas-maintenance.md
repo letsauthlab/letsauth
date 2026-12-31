@@ -107,7 +107,7 @@ builds on, profiles or replaces, in the row of its publishing body.
   `vendor-claim` when you only copied a directory's label. Correct a class in place with a newer
   `observedAt` and the page that shows the change; git keeps the history. Leave the field out
   rather than guess: a missing class renders as a dashed "unknown" and the server is still
-  scanned. `auth: api-key` or `auth: none` takes the server out of the nightly scan and gives it
+  scanned. `auth: api-key` or `auth: none` takes the server out of the weekly scan and gives it
   "No OAuth" in its scan summary; when a scan's run summary says the endpoint's answer suggests another
   class, check the page and correct the file, not the observations.
 - `transport: stdio-only` makes every cell `not-applicable` without observations.
@@ -132,7 +132,7 @@ pnpm validate:data
 ```
 
 `--method` is `manual` by default, or `vendor-claim`; `--revision` defaults to the current one;
-`--at` defaults to now. Then open a pull request. A manual entry stands against the nightly
+`--at` defaults to now. Then open a pull request. A manual entry stands against the weekly
 scanner until the scanner sees something new for that cell (`scanner.md` › Running it); until
 then each run summary lists the cell as "held by hand" when the scan disagrees.
 
