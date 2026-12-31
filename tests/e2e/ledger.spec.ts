@@ -24,7 +24,11 @@ test.describe("ledger page (019)", () => {
 
   test("puts the evidence and the earlier observations beside a line", async ({ page }) => {
     await page.goto("/ledger/");
-    const line = page.locator("li.change").first();
+    // the newest line may fold several cells of one server; take the newest that shows one change
+    const line = page
+      .locator("li.change")
+      .filter({ has: page.locator("summary", { hasText: "earlier observation" }) })
+      .first();
     await expect(line.locator(".change__evidence")).toContainText("observed");
     const earlier = line.locator(".change__evidence details");
     await expect(earlier.locator("summary")).toContainText("earlier observation");

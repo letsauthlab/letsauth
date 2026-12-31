@@ -51,7 +51,10 @@ test.describe("home page: the matrix, then the ledger (019)", () => {
     const lines = section.locator("li.change");
     expect(await lines.count()).toBeGreaterThan(0);
     expect(await lines.count()).toBeLessThanOrEqual(6);
-    await expect(lines.first().locator(".change__evidence")).toContainText("observed");
+    // one change shows how often it was observed; three or more of a server and day fold into a count
+    await expect(lines.first().locator(".change__evidence")).toContainText(
+      /observed \d+ times|\d+ cells/,
+    );
     await expect(section.getByRole("link", { name: /Open the ledger/ })).toHaveAttribute(
       "href",
       "/ledger/",
