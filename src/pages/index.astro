@@ -58,7 +58,7 @@ const changed = newestDay ? changedSince(changes, newestDay) : new Set<string>()
       newestDay && (
         <p class="home-latest" slot="bar">
           <span class="home-latest__dot" aria-hidden="true" />
-          <span>
+          <span data-nightly>
             {changed.size === 1 ? "Changed" : `${changed.size} cells changed`} on{" "}
             <time datetime={newestDay}>{newestDay}</time>
           </span>

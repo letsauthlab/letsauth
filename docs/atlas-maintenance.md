@@ -185,6 +185,9 @@ the screenshots workflow regenerates the baselines with CI's browser, commits th
 branch and removes the label. A push made by that workflow does not start CI, so push any
 further commit (or merge the base branch) to get a green run.
 
-Scanner pull requests must not need new baselines. The scanner screenshots set every
-`[data-nightly]` element (counts and dates the nightly run changes) to a fixed value and mask the
-counts and report rows, so mark any new nightly-changing text on those pages with `data-nightly`.
+Scanner pull requests must not need new baselines, because a red CI run keeps them from merging.
+Before a screenshot of a page with scan data, `hideNightlyData` (`tests/e2e/helpers.ts`) sets every
+`[data-nightly]` element (counts and dates the nightly run changes) to a fixed value and hides the
+matrix field behind the page's head; the ledger page keeps only its oldest day, which never
+changes. Mark any new nightly-changing text in a screenshot with `data-nightly`, and write
+end-to-end tests that hold for any scan data.

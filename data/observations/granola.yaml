@@ -148,3 +148,13 @@
   observedAt: 2026-11-14T02:19:54Z
   observedBy: scanner@0.4.0
   evidence: https://mcp-auth.granola.ai/.well-known/oauth-authorization-server — HTTP 200; all 7 endpoints use https
+- server: granola
+  feature: mcp.rs.scope-challenge
+  revision:
+    spec: mcp-authorization
+    revision: 2026-07-28
+  status: unsupported
+  method: passive-scan
+  observedAt: 2026-12-10T02:28:08Z
+  observedBy: scanner@0.4.0
+  evidence: 'https://mcp.granola.ai/mcp — HTTP 401; WWW-Authenticate: Bearer resource_metadata="https://mcp.granola.ai/.well-known/oauth-protected-resource", no scope parameter'
