@@ -77,11 +77,9 @@ test.describe("ledger page (019)", () => {
     await page.goto("/ledger/");
     await expectNoSeriousA11yViolations(page);
     // the oldest day stands for the ledger: an append-only record never changes it
-    await page
-      .locator(".ledger__day:not(:last-child)")
-      .evaluateAll((days) => {
-        for (const day of days) day.remove();
-      });
+    await page.locator(".ledger__day:not(:last-child)").evaluateAll((days) => {
+      for (const day of days) day.remove();
+    });
     await hideNightlyData(page);
     await expect(page).toHaveScreenshot("ledger.png", { fullPage: false });
   });
