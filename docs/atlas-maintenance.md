@@ -114,6 +114,14 @@ builds on, profiles or replaces, in the row of its publishing body.
 - The seed list came from `jaw9c/awesome-remote-mcp-servers` (research R4). To re-seed from a
   newer copy of that list, regenerate only servers that do not yet have a file; never overwrite
   files that carry observations.
+- New candidates come from the [official MCP registry](https://registry.modelcontextprotocol.io). Take
+  one that its vendor publishes under its own domain (`com.deepl/deepl`), that is hosted, that asks for
+  sign-in and whose documentation names the same endpoint; `source` is the registry entry. The atlas
+  does not take in the whole registry
+  ([decision 5](research/2026-12-mcp-investigations.md#decisions)).
+- Leave a server out when the vendor's terms or documentation do not allow the scan. Ahrefs is not
+  listed for that reason: its documentation does not permit standalone HTTP clients (checked
+  2026-12-31).
 
 ## Record an observation
 

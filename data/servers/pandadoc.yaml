@@ -1,0 +1,22 @@
+id: pandadoc
+name: "PandaDoc"
+url: https://mcp.pandadoc.com/v1/mcp
+homepage: https://www.pandadoc.com
+transport: streamable-http
+listed: public-directory
+source: https://registry.modelcontextprotocol.io/v0.1/servers/com.pandadoc.mcp%2Fmcp/versions/latest
+access:
+  class: public
+  method: manual
+  evidence: "https://developers.pandadoc.com/docs/mcp-authentication-and-permissions — Included in every PandaDoc plan, the free one too; a workspace admin can turn the connector off."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+auth:
+  class: oauth
+  method: manual
+  evidence: "https://developers.pandadoc.com/docs/mcp-authentication-and-permissions — OAuth sign-in in the browser, with no API key; clients register through client ID metadata documents or dynamic client registration."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+notes: >
+  Accounts at app.pandadoc.eu use a separate server, https://mcp.pandadoc.eu/v1/mcp; the atlas
+  lists the one for app.pandadoc.com.

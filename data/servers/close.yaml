@@ -1,0 +1,19 @@
+id: close
+name: "Close"
+url: https://mcp.close.com/mcp
+homepage: https://close.com
+transport: streamable-http
+listed: public-directory
+source: https://registry.modelcontextprotocol.io/v0.1/servers/com.close%2Fclose-mcp/versions/latest
+access:
+  class: public
+  method: manual
+  evidence: "https://close.com/mcp — Every Close plan includes the MCP server; plans are bought online and start with a 14-day trial."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+auth:
+  class: oauth
+  method: manual
+  evidence: "https://developer.close.com/mcp/ — OAuth 2.0 with dynamic client registration; a Close API key in the Close-API-Key header is also accepted."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"

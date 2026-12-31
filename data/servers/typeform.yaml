@@ -1,0 +1,22 @@
+id: typeform
+name: "Typeform"
+url: https://api.typeform.com/mcp
+homepage: https://www.typeform.com
+transport: streamable-http
+listed: public-directory
+source: https://registry.modelcontextprotocol.io/v0.1/servers/com.typeform%2Ftypeform/versions/latest
+access:
+  class: public
+  method: manual
+  evidence: "https://help.typeform.com/hc/en-us/articles/360032972852-Free-plan — Needs a Typeform account; the free plan needs only an email address to sign up."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+auth:
+  class: oauth
+  method: manual
+  evidence: "https://www.typeform.com/developers/mcp/core-concepts/ — OAuth 2.0 with PKCE; clients identify themselves with a client ID metadata document, and dynamic client registration is open only to an allowlist."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+notes: >
+  Accounts with EU data residency, an Enterprise feature, use https://api.eu.typeform.com/mcp or
+  https://api.typeform.eu/mcp.

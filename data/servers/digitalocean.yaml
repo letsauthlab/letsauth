@@ -1,0 +1,22 @@
+id: digitalocean
+name: "DigitalOcean"
+url: https://mcp.digitalocean.com/mcp
+homepage: https://www.digitalocean.com
+transport: streamable-http
+listed: public-directory
+source: https://registry.modelcontextprotocol.io/v0.1/servers/com.digitalocean%2Fmcp/versions/latest
+access:
+  class: public
+  method: manual
+  evidence: "https://docs.digitalocean.com/platform/billing/signup-credit/ — A new user creates a first team at sign-up and gets a small credit; the MCP pages name no plan or admin requirement."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+auth:
+  class: oauth
+  method: manual
+  evidence: "https://docs.digitalocean.com/reference/mcp/configure-mcp/ — OAuth sign-in in the browser is recommended; a DigitalOcean API token in the Authorization header is also accepted."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+notes: >
+  This is the MCP Router, the endpoint DigitalOcean recommends in front of its separate servers
+  for each service.

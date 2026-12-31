@@ -1,0 +1,19 @@
+id: egnyte
+name: "Egnyte"
+url: https://mcp-server.egnyte.com/mcp
+homepage: https://www.egnyte.com
+transport: streamable-http
+listed: public-directory
+source: https://registry.modelcontextprotocol.io/v0.1/servers/com.egnyte%2Fmcp-server/versions/latest
+access:
+  class: unknown
+  method: manual
+  evidence: "https://helpdesk.egnyte.com/hc/en-us/articles/43305899030797-Egnyte-MCP-Server-Overview — Needs an eligible plan. The page says a trial of such a plan is enough, and also sends customers to an account manager or the sales team."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+auth:
+  class: oauth
+  method: manual
+  evidence: "https://helpdesk.egnyte.com/hc/en-us/articles/43305899030797-Egnyte-MCP-Server-Overview — OAuth 2.0 against the user's Egnyte domain; client ID metadata documents and dynamic client registration are both supported, and admins keep a list of allowed clients."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"

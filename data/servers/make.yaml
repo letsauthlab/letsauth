@@ -1,0 +1,21 @@
+id: make
+name: "Make"
+url: https://mcp.make.com/v2
+homepage: https://www.make.com
+transport: streamable-http
+listed: public-directory
+source: https://registry.modelcontextprotocol.io/v0.1/servers/com.make%2Fmcp-server/versions/latest
+access:
+  class: public
+  method: manual
+  evidence: "https://developers.make.com/mcp-server — Available on every plan, the free one included; tools that manage the account need a paid plan."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+auth:
+  class: oauth
+  method: manual
+  evidence: "https://developers.make.com/mcp-server/connect-using-oauth — The user picks an organization and scopes on an OAuth consent screen; connecting with an API key is no longer possible."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+notes: >
+  Make's documentation also gives the address as https://mcp.make.com.

@@ -1,0 +1,19 @@
+id: workos
+name: "WorkOS"
+url: https://mcp.workos.com/mcp
+homepage: https://workos.com
+transport: streamable-http
+listed: public-directory
+source: https://registry.modelcontextprotocol.io/v0.1/servers/com.workos%2Fmcp/versions/latest
+access:
+  class: public
+  method: manual
+  evidence: "https://workos.com/docs/auth — Anyone can create a free account by self-service. MCP access is on by default for a team, and a team admin can turn it off."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+auth:
+  class: oauth
+  method: manual
+  evidence: "https://workos.com/docs/mcp — Every client signs in with OAuth through WorkOS Connect on a consent screen."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"

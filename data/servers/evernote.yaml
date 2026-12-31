@@ -1,0 +1,21 @@
+id: evernote
+name: "Evernote"
+url: https://mcp.evernote.com/mcp
+homepage: https://evernote.com
+transport: streamable-http
+listed: public-directory
+source: https://registry.modelcontextprotocol.io/v0.1/servers/com.evernote%2Fmcp/versions/latest
+access:
+  class: public
+  method: manual
+  evidence: "https://help.evernote.com/hc/en-us/articles/51596325640339-Evernote-MCP-Model-Context-Protocol — Included in paid plans, which are bought online; a free account can try it for 30 days."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+auth:
+  class: oauth
+  method: manual
+  evidence: "https://dev.evernote.com/mcp/authentication — OAuth 2.0, with no API keys; dynamic client registration is the only way to register a client."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+notes: >
+  The vendor calls the server a beta that is rolling out gradually.
