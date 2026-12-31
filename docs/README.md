@@ -9,7 +9,7 @@
 | [`development.md`](development.md) | You set up a checkout, run the tests or refresh screenshot baselines. |
 | [`deploy.md`](deploy.md) | You host the site or rotate a secret. |
 | [`roadmap.md`](roadmap.md) | You want to know what comes next and why in that order. |
-| [`research/`](research/) | You want the positioning research, the documentation pass behind the seed data, or the plan for improving the MCP investigations. |
+| [`research/`](research/) | You want the positioning research and the documentation pass behind the seed data. |
 
 The rules all of these follow are in the [constitution](../.specify/memory/constitution.md), and the tools and budgets that meet them today in the
 [tech stack](../.specify/memory/tech-stack.md).
