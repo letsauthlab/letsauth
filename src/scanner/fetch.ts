@@ -1,3 +1,10 @@
+import { Duplex } from "node:stream";
+import {
+  createBrotliDecompress,
+  createGunzip,
+  createInflate,
+  createZstdDecompress,
+} from "node:zlib";
 import type { Guard, Resolver } from "./guard";
 import { pinnedRequest } from "./transport";
 import { USER_AGENT } from "./version";
@@ -80,6 +87,32 @@ const ACCEPT: Record<FetchMode, string> = {
 const ROBOTS_REDIRECTS = 5;
 const ROBOTS_BYTES = 512 * 1024;
 
+/**
+ * The transport asks for plain text, but a store that keeps its files compressed sends them so
+ * anyway, and compressed rules would read as no rules at all. Names that are no compression, such
+ * as `utf-8` or `aws-chunked`, are common mistakes and change nothing.
+ */
+const DECODERS: Record<string, () => Duplex> = {
+  gzip: createGunzip,
+  "x-gzip": createGunzip,
+  deflate: createInflate,
+  br: createBrotliDecompress,
+  zstd: createZstdDecompress,
+};
+
+function decoded(res: Response): Response {
+  let body = res.body;
+  const encodings = (res.headers.get("content-encoding") ?? "").toLowerCase().split(",");
+  for (const name of encodings.reverse()) {
+    const decoder = DECODERS[name.trim()];
+    if (decoder && body) body = body.pipeThrough(Duplex.toWeb(decoder()) as TransformStream);
+  }
+  return new Response(body);
+}
+
+/** A redirect target for the evidence, without a query that may be new on every request. */
+const quoteTarget = (url: URL) => `${url.origin}${url.pathname}`;
+
 export interface FetchResult {
   url: string;
   /** Absent means GET. */
@@ -92,8 +125,11 @@ export interface FetchResult {
   json?: Record<string, unknown>;
   /** The file when `kind` is "found" in robots mode. */
   text?: string;
-  /** True when no request was sent, because of the host's robots.txt; `detail` says why (028). */
-  notSent?: true;
+  /**
+   * True when the host's robots.txt kept back this URL, or the target of its redirect; `detail`
+   * says which rule (028). Nothing found elsewhere may be judged in its place.
+   */
+  withheld?: true;
   /** The WWW-Authenticate header as received, in challenge mode, when the server sent one. */
   wwwAuthenticate?: string;
   error?: FetchError;
@@ -250,7 +286,7 @@ export function nodeFetcher(options: NodeFetcherOptions = {}): Fetcher {
             kind: "error",
             status,
             error: "redirect",
-            detail: `not followed to ${next.href}`,
+            detail: `not followed to ${robots ? quoteTarget(next) : next.href}`,
           });
         }
         // in robots mode the transport's own check decides, which tells a failed lookup from a rule
@@ -272,7 +308,8 @@ export function nodeFetcher(options: NodeFetcherOptions = {}): Fetcher {
             kind: "error",
             status,
             error: "redirect",
-            detail: `not followed to ${next.href}: ${ruled}`,
+            detail: `not followed to ${quoteTarget(next)}: ${ruled}`,
+            withheld: true,
           });
         url = next.href;
         continue;
@@ -297,16 +334,11 @@ export function nodeFetcher(options: NodeFetcherOptions = {}): Fetcher {
         await res.body?.cancel().catch(() => {});
         return { url, kind: "absent", status, contentType };
       }
-      const encoding = res.headers.get("content-encoding");
-      if (robots && encoding && encoding !== "identity") {
-        // the transport asks for plain text; compressed rules would read as no rules at all
-        await res.body?.cancel().catch(() => {});
-        const detail = `sent with Content-Encoding ${encoding}`;
-        return { url, kind: "error", status, contentType, error: "robots", detail };
-      }
       let text: string | undefined;
       try {
-        text = await readCapped(res, robots ? ROBOTS_BYTES : maxBytes, robots);
+        text = robots
+          ? await readCapped(decoded(res), ROBOTS_BYTES, true)
+          : await readCapped(res, maxBytes);
       } catch (err) {
         return { url, kind: "error", status, contentType, ...classify(err) };
       }

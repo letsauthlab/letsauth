@@ -1,8 +1,9 @@
+import { brotliCompressSync, deflateSync, gzipSync, zstdCompressSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { currentRevision } from "@/lib/atlas";
 import { getDataset } from "@/lib/data";
 import { runChecks } from "@/scanner/checks";
-import { nodeFetcher, recordingFetcher } from "@/scanner/fetch";
+import { isTransient, nodeFetcher, recordingFetcher } from "@/scanner/fetch";
 import { guardUrl } from "@/scanner/guard";
 import { probe } from "@/scanner/probe";
 import { passiveFeatures } from "@/scanner/report";
@@ -162,11 +163,40 @@ describe("reading robots.txt (spec 028, RFC 9309 §2.3)", () => {
     expect(await read()).toMatchObject({ kind: "error", error: "refused" });
   });
 
-  it("does not take rules it cannot decode for no rules", async () => {
+  const text = "User-agent: *\nDisallow: /mcp\n";
+  const sent = (body: Uint8Array | string, encoding: string) =>
     request.mockResolvedValue(
-      new Response("\x1f\x8b", { headers: { "Content-Encoding": "gzip" } }),
+      new Response(body as BodyInit, { headers: { "Content-Encoding": encoding } }),
     );
-    expect(await read()).toMatchObject({ kind: "error", status: 200, error: "robots" });
+
+  it.each([
+    ["gzip", gzipSync(text)],
+    ["br", brotliCompressSync(text)],
+    ["deflate", deflateSync(text)],
+    ["zstd", zstdCompressSync(text)],
+    ["aws-chunked,gzip", gzipSync(text)],
+    ["utf-8", text],
+    ["aws-chunked", text],
+  ])("reads the rules when they come with Content-Encoding %s, unasked", async (encoding, body) => {
+    sent(body, encoding);
+    expect(await read()).toMatchObject({ kind: "found", text });
+  });
+
+  it("cuts what a small compressed file unpacks to", async () => {
+    sent(gzipSync(`${text}${"# x\n".repeat(20_000_000)}`), "gzip");
+    const { text: got = "" } = await read();
+    expect(got.startsWith(text)).toBe(true);
+    expect(got.length).toBeLessThanOrEqual(512 * 1024);
+  });
+
+  it("takes a broken compressed file for a failure on the way, not for no rules", async () => {
+    sent("\x1f\x8bbroken", "gzip");
+    expect(isTransient(await read())).toBe(true);
+  });
+
+  it("leaves the query out of a redirect target it quotes", async () => {
+    request.mockResolvedValueOnce(redirect("http://mcp.example.com/login?rid=8f3a"));
+    expect((await read()).detail).toBe("not followed to http://mcp.example.com/login");
   });
 
   it("reads a file over 512 KiB up to its last whole line", async () => {
@@ -184,11 +214,19 @@ describe("reading robots.txt (spec 028, RFC 9309 §2.3)", () => {
 });
 
 it("does not follow a redirect that robots.txt disallows (spec 028)", async () => {
-  request.mockResolvedValue(new Response(null, { status: 302, headers: { Location: "/hidden" } }));
-  const answer = await nodeFetcher()(url, "json", (next) =>
-    next.endsWith("/hidden") ? 'robots.txt: "Disallow: /hidden" for *' : undefined,
+  request.mockResolvedValue(
+    new Response(null, { status: 302, headers: { Location: "/hidden?t=1" } }),
   );
-  expect(answer).toMatchObject({ kind: "error", status: 302, error: "redirect" });
-  expect(answer.detail).toContain("Disallow: /hidden");
+  const answer = await nodeFetcher()(url, "json", (next) =>
+    next.includes("/hidden") ? 'robots.txt: "Disallow: /hidden" for *' : undefined,
+  );
+  expect(answer).toEqual({
+    url,
+    kind: "error",
+    status: 302,
+    error: "redirect",
+    detail: 'not followed to https://mcp.example.com/hidden: robots.txt: "Disallow: /hidden" for *',
+    withheld: true,
+  });
   expect(request).toHaveBeenCalledTimes(1);
 });

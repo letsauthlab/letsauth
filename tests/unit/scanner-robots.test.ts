@@ -10,6 +10,7 @@ import {
   type FixtureResponse,
   recordingFetcher,
 } from "@/scanner/fetch";
+import { guardUrl, MAX_URL } from "@/scanner/guard";
 import { toAppend, unreachedNote } from "@/scanner/observations";
 import { type Report, scan } from "@/scanner/report";
 import { disallowedBy, parseRobots } from "@/scanner/robots";
@@ -161,6 +162,15 @@ describe("special characters (RFC 9309 §2.2.3)", () => {
     const text = lines("# all", "User-agent: * # everyone", "Disallow: /mcp # not here", "#x: y");
     expect(may(text, "/mcp")).toBe(false);
     expect(may(text, "/other")).toBe(true);
+  });
+
+  it("stays fast on 512 KiB of hostile rules and the longest URL the scanner opens", async () => {
+    const long = `https://www.example.com/${"a".repeat(100_000)}`;
+    expect(await guardUrl(long, async () => ["93.184.216.34"])).toMatchObject({ ok: false });
+    const rule = parseRobots(lines("User-agent: *", ...Array(40_000).fill("Disallow:*ab")));
+    const start = performance.now();
+    expect(disallowedBy(rule, long.slice(0, MAX_URL))).toBeUndefined();
+    expect(performance.now() - start).toBeLessThan(2_000);
   });
 
   it("stays fast on a hostile pattern", () => {
@@ -365,6 +375,109 @@ describe("a scan follows robots.txt (spec 028)", () => {
     const r = await scanned("complete", { [HOST]: rules(`Disallow: /mcp${"*".repeat(200)}`) });
     expect(cell(r, "mcp.rs.scope-challenge").evidence).toContain(
       `"Disallow: /mcp${"*".repeat(55)}…" for *); the challenge was not read`,
+    );
+  });
+});
+
+/** Answers a fixture through the real fetcher's redirect rule, which recorded responses do not have. */
+function following(f: Fixture): Fetcher {
+  const recorded = recordingFetcher(f);
+  return async (url, mode, rule) => {
+    const to = f.responses[url]?.headers?.location;
+    const next = to && new URL(to, url).href;
+    if (!next) return recorded(url, mode, rule);
+    const kept = rule?.(next);
+    if (!kept) return recorded(next, mode, rule);
+    const detail = `not followed to ${next}: ${kept}`;
+    return { url, kind: "error", status: 302, error: "redirect", detail, withheld: true };
+  };
+}
+
+describe("nothing is judged from second best when robots.txt kept the best back (spec 028)", () => {
+  const cells = async (f: Fixture) => {
+    const report = await scan({ url: f.target }, base, { fetcher: following(f) });
+    return { report, cells: Object.fromEntries(report.checks.map((c) => [c.feature, c])) };
+  };
+  const AS_RFC = `${AUTH}/.well-known/oauth-authorization-server`;
+  const AS_OIDC = `${AUTH}/.well-known/openid-configuration`;
+
+  it("stops at a location that redirects to a disallowed path", async () => {
+    const f = load("complete");
+    f.responses[`${AUTH}/api/metadata`] = f.responses[AS_RFC] as FixtureResponse;
+    f.responses[AS_RFC] = { status: 302, headers: { location: "/api/metadata" } };
+    f.responses[AS_OIDC] = { body: { issuer: AUTH } };
+    expect(cell(await cells(f), "mcp.as.pkce-s256").status).toBe("supported");
+    f.responses[`${AUTH}/robots.txt`] = rules("Disallow: /api/");
+    const r = await cells(f);
+    for (const [id, c] of Object.entries(r.cells)) {
+      if (!id.startsWith("mcp.as.")) continue;
+      expect(c.status, id).toBe("unknown");
+      expect(c.evidence, id).toContain('robots.txt: "Disallow: /api/" for *');
+    }
+  });
+
+  it("does not call the metadata missing when the endpoint redirects to a disallowed path", async () => {
+    const f = load("challenge-pointer");
+    f.responses[`${TARGET}/`] = f.responses[TARGET] as FixtureResponse;
+    f.responses[TARGET] = { status: 308, headers: { location: "/mcp/" } };
+    f.responses[`POST ${TARGET}`] = { status: 405 };
+    f.responses[PRM] = { body: { resource: "https://other.example" } };
+    f.responses[`${HOST}/robots.txt`] = rules("Disallow: /mcp/");
+    const r = await cells(f);
+    expect(r.report.requests.some((q) => q.method === "POST")).toBe(false);
+    for (const id of ["mcp.prm", "mcp.prm.www-authenticate", "mcp.rs.scope-challenge"]) {
+      expect(cell(r, id).status, id).toBe("unknown");
+      expect(cell(r, id).evidence, id).toContain('robots.txt: "Disallow: /mcp/" for *');
+    }
+  });
+
+  it("does not judge scopes from the challenge when the metadata that names them was not read", async () => {
+    for (const [listed, challenged] of [
+      ["read offline_access", "read"],
+      ["read", "read offline_access"],
+    ] as const) {
+      const f = load("complete");
+      f.responses[`${PRM}/mcp`] = {
+        body: { resource: TARGET, scopes_supported: listed.split(" ") },
+      };
+      f.responses[TARGET] = {
+        status: 401,
+        headers: { "www-authenticate": `Bearer scope="${challenged}"` },
+      };
+      f.responses[`${HOST}/robots.txt`] = rules("Disallow: /", "Allow: /mcp");
+      const c = cell(await cells(f), "mcp.prm.no-offline-access");
+      expect(c.status).toBe("unknown");
+      expect(c.evidence).toContain('not requested (robots.txt: "Disallow: /" for *)');
+    }
+  });
+
+  it("names the rule when a document for another resource is all it could read", async () => {
+    const f = load("no-prm");
+    f.responses[PRM] = { body: { resource: "https://other.example" } };
+    expect(cell(await cells(f), "mcp.prm").status).toBe("unsupported");
+    f.responses[`${HOST}/robots.txt`] = rules("Disallow: /mcp");
+    const c = cell(await cells(f), "mcp.prm");
+    expect(c.status).toBe("unknown");
+    expect(c.evidence).toContain('not requested (robots.txt: "Disallow: /mcp" for *)');
+  });
+
+  it("names the rule also when a metadata request failed for another reason", async () => {
+    const f = load("no-prm");
+    f.responses[`${PRM}/mcp`] = { body: { resource: "https://other.example" } };
+    f.responses[PRM] = { error: "tls" };
+    f.responses[`${HOST}/robots.txt`] = rules("Disallow: /mcp");
+    for (const id of ["mcp.prm", "mcp.prm.no-offline-access"])
+      expect(cell(await cells(f), id).evidence, id).toMatch(
+        /^https:\/\/mcp\.example\.com\/mcp — not requested \(robots\.txt: "Disallow: \/mcp" for \*\)/,
+      );
+  });
+
+  it("names the rule, not the pointer, when only the well-known locations were kept back", async () => {
+    const f = load("challenge-pointer");
+    f.responses[POINTER] = { status: 404 };
+    f.responses[`${HOST}/robots.txt`] = rules("Disallow: /.well-known/");
+    expect(cell(await cells(f), "mcp.prm").evidence).toContain(
+      `${PRM}/mcp — not requested (robots.txt: "Disallow: /.well-known/" for *)`,
     );
   });
 });

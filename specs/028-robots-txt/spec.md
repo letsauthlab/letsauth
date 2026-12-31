@@ -15,15 +15,18 @@ protocol messages, so the rule must be in place before them.
 
 1. Before the first request to a host, the scanner reads `https://<host>/robots.txt`. This holds for
    every host it contacts: the server, the host the challenge points at, and the authorization
-   server. A host is asked for the file once per run, however many servers share it.
+   server. A host is asked for the file once, however many servers share it, and once more if the
+   run takes a second look (spec 027).
 2. The file is read as RFC 9309 says: groups for `letsauth-scanner` apply, else those for `*`; the
    longest matching rule wins, and `Allow` wins a tie; `*` and `$` work in paths.
 3. What a rule disallows is not requested. The same holds for the target of a redirect.
 4. A cell that needed such a request becomes `unknown`, and the evidence quotes the rule. It is
    never `unsupported`. It replaces an earlier status, because nobody checks that status any more;
    the ledger keeps the history.
-5. A metadata location that may not be requested ends the search there. The next location is only
-   second choice, and would be judged as if the first had nothing.
+5. Nothing is judged from second best when `robots.txt` kept the best back. A metadata location that
+   may not be requested, or that redirects to one that may not, ends the search there. The same
+   holds for the endpoint, and for a check that reads one source after another. Only the document
+   that the server's own challenge names is still read: a client uses that one first.
 6. Without a readable file:
 
    | `robots.txt` answers | The scanner |
@@ -31,11 +34,13 @@ protocol messages, so the rule must be in place before them.
    | 2xx | follows the rules it can parse; a page that holds none allows everything |
    | 4xx except 429, more than five redirects, or a redirect without a target | requests as before |
    | 429, 5xx, a timeout or no connection | requests nothing from this host, looks once more at the end of the run, and leaves known cells as they are (spec 027) |
-   | a TLS failure, a redirect to an address the scanner must not open, or a compressed file it did not ask for | requests nothing from this host and records `unknown` with that reason |
+   | a TLS failure, or a redirect to an address the scanner must not open | requests nothing from this host and records `unknown` with that reason |
 
 7. The rule applies to every scan, by the nightly job and by a contributor with `pnpm scan`. There
    is no option to switch it off.
-8. The scanner page tells operators how to write the rule, and names `robots.txt` as the first
+8. The file is untrusted. At most 512 KiB of it are read, also when it arrives compressed, and the
+   scanner opens no URL longer than 2048 characters, so that no file can hold up a run.
+9. The scanner page tells operators how to write the rule, and names `robots.txt` as the first
    request.
 
 ## What is requested in addition

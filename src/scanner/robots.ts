@@ -63,7 +63,10 @@ function patternOf(value: string): string {
   return normalize(body).replaceAll("$", "%24") + end;
 }
 
-/** Whether a pattern matches from the start of the path. Linear in the pattern's `*` parts. */
+/**
+ * Whether a pattern matches from the start of the path. One pass over the path; the guard limits
+ * how long that can be (`MAX_URL`), and with it what a file full of patterns can cost.
+ */
 function matches(pattern: string, path: string): boolean {
   const anchored = pattern.endsWith("$");
   const parts = (anchored ? pattern.slice(0, -1) : pattern).split("*");

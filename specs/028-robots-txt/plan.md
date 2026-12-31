@@ -22,6 +22,8 @@
 - **No dependency.** The rules fit in one small file, and matching must be safe on untrusted
   patterns: a pattern is split at `*` and searched from left to right, never turned into a regular
   expression.
+- **One mark, `withheld`**, for everything `robots.txt` kept back, a URL or the target of a redirect.
+  The probe ends a search at it, and the checks pass over sources that would stand in for it.
 - **429 counts as unreachable**, although RFC 9309 puts all of 4xx under "unavailable". A host that
   asks for fewer requests should not get more of them.
 - **A refusal is a definite answer**, not a failure on the way. It is recorded the first night and

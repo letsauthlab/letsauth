@@ -43,7 +43,7 @@ message, never an authorization flow. The request to the endpoint reads what the
 the server to tell every client without a token; `specs/008-discovery-challenge/spec.md` says
 why that is still a passive scan under the constitution. Redirects are followed only to the same
 host over HTTPS; only those of a `robots.txt` may lead to another host. URLs that are not
-HTTPS, carry credentials or a port, name an IP address or a local name, or resolve to a private
+HTTPS, are longer than 2048 characters, carry credentials or a port, name an IP address or a local name, or resolve to a private
 address are refused, whether they are a listed server's URL or an issuer found in metadata. The
 `User-Agent` is `letsauth-scanner/<version> (+https://letsauth.eu/mcp/scanner/)`.
 
@@ -51,8 +51,9 @@ address are refused, whether they are a listed server's URL or an issuer found i
 
 The scanner follows RFC 9309 (spec 028, `src/scanner/robots.ts`), in the nightly job and when a
 contributor runs `pnpm scan`; there is no option to switch it off. A group for `letsauth-scanner`
-applies, else the one for `*`. The file is read once per host and run. What it disallows is not
-requested, and a cell that needed it becomes `unknown` with the rule in its evidence:
+applies, else the one for `*`. The file is read once per host, and again for the second look at the
+end of a run. What it disallows is not requested, nor followed to by a redirect, and a cell that
+needed it becomes `unknown` with the rule in its evidence. Nothing else is judged in its place:
 
 ```
 https://h/p — not requested (robots.txt: "Disallow: /p" for *); the challenge was not read, nothing to judge
@@ -66,7 +67,7 @@ what the documentation says; that observation stands, as [the append rule](#runn
 | 2xx | follows it; a page without rules allows everything |
 | 4xx except 429, more than five redirects, a redirect without a target | scans as if there were no rules |
 | 429, 5xx, timeout, no connection | requests nothing from this host, tries again at the end of the run, and leaves known cells as last observed; the run summary names the host |
-| TLS failure, a redirect to plain HTTP or a private address, a compressed file (the scanner asks for plain text) | requests nothing from this host; `unknown` with that reason |
+| TLS failure, a redirect to plain HTTP or a private address | requests nothing from this host; `unknown` with that reason |
 
 A host whose `robots.txt` answers 5xx every night is therefore never scanned. The summary's Notes
 show it as `could not reach h (robots.txt: HTTP 500)`.

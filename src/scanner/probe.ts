@@ -34,8 +34,8 @@ export interface RequestRecord {
   contentType?: string;
   error?: FetchError;
   detail?: string;
-  /** True when robots.txt kept the scanner from sending the request (028). */
-  notSent?: true;
+  /** True when robots.txt kept back this URL, or the target of its redirect (028). */
+  withheld?: true;
 }
 
 export type Outcome = "found" | "absent" | "error";
@@ -146,7 +146,7 @@ function toRecord(r: FetchResult): RequestRecord {
   if (r.contentType) rec.contentType = r.contentType;
   if (r.error) rec.error = r.error;
   if (r.detail) rec.detail = r.detail;
-  if (r.notSent) rec.notSent = true;
+  if (r.withheld) rec.withheld = true;
   return rec;
 }
 
@@ -174,7 +174,7 @@ async function ask(
   const refusal = refuse(url);
   let result: FetchResult;
   if (refusal) {
-    result = { url, kind: "error", status: null, ...refusal, notSent: true };
+    result = { url, kind: "error", status: null, ...refusal, withheld: true };
     if (methodOf(mode) === "POST") result.method = "POST";
   } else result = await session.fetcher(url, mode, (next) => refuse(next)?.detail);
   const rec = toRecord(result);
@@ -217,7 +217,7 @@ async function fetchFirst(
       invalid ??= last;
     }
     if (result.kind === "error") sawError = true;
-    if (result.notSent) break;
+    if (result.withheld) break;
   }
   return { outcome: sawError ? "error" : "absent", last, invalid };
 }
@@ -431,11 +431,12 @@ export async function probe(target: string, options: ProbeOptions): Promise<Prob
     } else if (out.pointerOutcome === "error" || out.wellKnownOutcome === "error") {
       out.prmOutcome = "error";
     }
-    out.prmLast = out.pointerLast;
+    out.prmLast = out.wellKnownLast?.withheld ? out.wellKnownLast : out.pointerLast;
   } else if (
     !out.prm &&
-    out.prmOutcome === "absent" &&
-    (isTransient(out.challengeLast) || out.challengeLast?.notSent)
+    (out.challengeLast?.withheld
+      ? !out.wellKnownLast?.withheld
+      : out.prmOutcome === "absent" && isTransient(out.challengeLast))
   ) {
     // the endpoint could not say where its metadata is, so nothing shows that there is none
     out.prmOutcome = "error";

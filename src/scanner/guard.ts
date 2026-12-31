@@ -9,6 +9,12 @@ import { isIP } from "node:net";
  * network.
  */
 
+/**
+ * The longest URL the scanner opens. Issuers, pointers and redirect targets come from the servers;
+ * no real one is near this, and matching robots.txt rules costs time for every character (028).
+ */
+export const MAX_URL = 2_048;
+
 export type Resolver = (hostname: string) => Promise<string[]>;
 
 export type GuardResult =
@@ -115,6 +121,8 @@ export async function guardUrl(
   input: string,
   resolve: Resolver = defaultResolver,
 ): Promise<GuardResult> {
+  if (input.length > MAX_URL)
+    return { ok: false, reason: `the URL is longer than ${MAX_URL} characters` };
   let url: URL;
   try {
     url = new URL(input.trim());
