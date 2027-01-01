@@ -16,7 +16,9 @@ pnpm build && pnpm test:e2e
 ## Add a specification revision
 
 1. Append the revision to `data/specs/mcp-authorization.yaml`: `id` (the date as the spec names
-   it), `date`, `status: current`, `supersedes` (the previous id), `url`, `changes`.
+   it), `date`, `status: current`, `supersedes` (the previous id), `url`, `changes`, and `pages`,
+   the name and address of each page a section is cited from. A cited `section` then starts with one
+   of those names. Do the same in `data/specs/mcp.yaml`, the core protocol, which shares the date.
 2. Set the previous revision's `status` to `superseded`. Exactly one revision is `current`.
 3. For every feature that the new revision still defines, append an entry to its `revisions`
    list with the new `revision`, the `section` heading as the document names it, the `level`
@@ -26,14 +28,16 @@ pnpm build && pnpm test:e2e
 5. `pnpm validate:data`, then `pnpm build`: the changes page for the new pair of revisions and
    the matrix for the new revision are generated from the data. Observations against the old
    revision stay visible under `/mcp/revisions/<old-id>`; cells under the new revision start as
-   `unknown` until someone observes them again.
+   `unknown` until someone observes them again. The core protocol has neither page: its requirements
+   are not in the matrix (rule 10 of the data model).
 
 ## Add or change a feature
 
 - One file per feature in `data/features/<id>.yaml`. Ids are dotted, lower case, and stable
   once published (`mcp.<party>.<thing>`): `mcp.prm.*` and `mcp.rs.*` for the MCP server,
   `mcp.as.*` for its authorization server, `mcp.client.*` for client-side requirements, which
-  never appear in the matrix.
+  never appear in the matrix. Requirements of the core protocol cite the specification `mcp` and are
+  `mcp.server.*`, `mcp.lists.*` and `mcp.tools.*`.
 - `revisions` lists every revision that defines the feature, oldest first. The level is what
   the specification says about the party named in `party`; `levelNote` carries qualifiers such
   as "one of two" or "deprecated".
@@ -194,8 +198,8 @@ rasterises fonts a few percent differently. After an intended visual change, eit
 `pnpm exec playwright install chromium && pnpm build && pnpm test:e2e --update-snapshots`
 locally with that pinned build, or add the `refresh-screenshots` label to the pull request:
 the screenshots workflow regenerates the baselines with CI's browser, commits them to the
-branch and removes the label. A push made by that workflow does not start CI, so push any
-further commit (or merge the base branch) to get a green run.
+branch and removes the label. CI does not run on a push made by that workflow until a maintainer
+approves the run on the pull request; a further commit, or a merge of the base branch, starts it too.
 
 Scanner pull requests must not need new baselines, because a red CI run keeps them from merging.
 Before a screenshot of a page with scan data, `hideNightlyData` (`tests/e2e/helpers.ts`) sets every

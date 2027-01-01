@@ -199,6 +199,14 @@ describe("the facts read from it", () => {
     expect(earlier.get("tools-visible")).toMatchObject({ answer: "not-read", note: "timeout." });
   });
 
+  it("name the request that was answered as their source, not one that was refused", () => {
+    const both = rows({
+      ...open,
+      requests: [...open.requests, { method: "initialize", answer: "HTTP 400" }],
+    });
+    expect(both.get("protocol-revisions")?.request).toBe("server/discover");
+  });
+
   it("do not read a field in another form than the specification gives it", () => {
     const read = rows({ ...open, malformed: ["capabilities"] });
     expect(read.get("capabilities")?.answer).toBe("not-read");

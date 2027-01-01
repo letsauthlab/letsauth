@@ -218,8 +218,11 @@ interface McpReading extends FactReading {
 
 /** The request in which the server said who it is, whichever era it speaks. */
 const introduction = (record: ProtocolSurface) =>
-  record.requests.findLast((r) => r.method === "server/discover" || r.method === "initialize")
-    ?.method ?? "server/discover";
+  record.requests.find(
+    (r) =>
+      (r.method === "server/discover" || r.method === "initialize") &&
+      r.answer.startsWith("HTTP 200"),
+  )?.method ?? "server/discover";
 
 const fromDeclared =
   (read: (declares: NonNullable<ProtocolSurface["declares"]>) => FactReading) =>
