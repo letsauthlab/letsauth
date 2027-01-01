@@ -11,7 +11,7 @@ interface Props {
   /** Diff against the previous revision, used to badge columns whose level changed. */
   diff?: RevisionDiff;
   /**
-   * The nightly scanner's latest view per server id. A quiet link next to the server's name
+   * The scanner's latest view per server id. A quiet link next to the server's name
    * opens the requests behind it on the server page; the row's cells already show what the scan found, so nothing is added
    * here and nothing is a sort key.
    */
@@ -138,7 +138,7 @@ const shortLabel = (id: string) => id.split(".").slice(2).join(".") || id;
               {scans && (
                 <>
                   {" · "}
-                  <a href="/mcp/scanner/">nightly scan</a>
+                  <a href="/mcp/scanner/">weekly scan</a>
                 </>
               )}
             </span>

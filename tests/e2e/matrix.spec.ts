@@ -8,6 +8,8 @@ import {
   expectEndStateUnderReducedMotion,
   expectNoSeriousA11yViolations,
   hideNightlyData,
+  matrixReady,
+  onWholePixel,
 } from "./helpers";
 
 const data = getDataset();
@@ -54,7 +56,7 @@ test.describe("matrix page (US1)", () => {
   test("a cell links to its observation on the server page (FR-002)", async ({ page }) => {
     test.skip(!withUnsupported, "no server with an unsupported observation in the seed data");
     await page.goto(`/${dcrGroup}`);
-    await expect(page.locator("#matrix[data-enhanced]")).toBeAttached();
+    await matrixReady(page);
     const cell = page.locator(
       `td[data-server="${withUnsupported?.id}"][data-feature="mcp.as.dcr"] a.cell`,
     );
@@ -86,7 +88,7 @@ test.describe("matrix page (US1)", () => {
 
   test("filter state in the URL restores the filtered view (FR-008)", async ({ page }) => {
     await page.goto("/?level=MUST&q=stripe");
-    await expect(page.locator("#matrix[data-enhanced]")).toBeAttached();
+    await matrixReady(page);
     await expect(page.locator("#matrix-count")).toHaveText(/^1 of \d+ servers/);
     await expect(page.locator("#matrix tbody tr[data-server]:not([hidden])")).toHaveCount(1);
     await expect(page.locator("#matrix tbody tr[data-server]:not([hidden])")).toContainText(
@@ -118,7 +120,7 @@ test.describe("matrix page (US1)", () => {
 
   test("filters rows by access and auth class from the URL (009 FR-003)", async ({ page }) => {
     await page.goto(`/?access=${topAccess?.value}&auth=${topAuth?.value}`);
-    await expect(page.locator("#matrix[data-enhanced]")).toBeAttached();
+    await matrixReady(page);
     const visible = page.locator("#matrix tbody tr[data-server]:not([hidden])");
     await expect(visible).toHaveCount(bothCount);
     await expect(page.locator("#matrix-count")).toHaveText(
@@ -136,7 +138,7 @@ test.describe("matrix page (US1)", () => {
     page,
   }) => {
     await page.goto("/?group=auth");
-    await expect(page.locator("#matrix[data-enhanced]")).toBeAttached();
+    await matrixReady(page);
     const present = countBy(matrix.rows, AUTH_ORDER, authOf).filter((c) => c.count > 0);
     const heads = page.locator("#matrix tbody tr.group");
     await expect(heads).toHaveCount(present.length);
@@ -202,7 +204,7 @@ test.describe("matrix page (US1)", () => {
   test("keyboard-only walkthrough follows a cell", async ({ page }) => {
     test.skip(!withUnsupported, "no server with an unsupported observation in the seed data");
     await page.goto(`/${dcrGroup}`);
-    await expect(page.locator("#matrix[data-enhanced]")).toBeAttached();
+    await matrixReady(page);
     const cell = page.locator(
       `td[data-server="${withUnsupported?.id}"][data-feature="mcp.as.dcr"] a.cell`,
     );
@@ -215,7 +217,7 @@ test.describe("matrix page (US1)", () => {
   test("has no horizontal page scroll at phone width (constitution V)", async ({ page }) => {
     await page.setViewportSize({ width: 412, height: 900 });
     await page.goto("/?group=access");
-    await expect(page.locator("#matrix[data-enhanced]")).toBeAttached();
+    await matrixReady(page);
     const [scroll, inner] = await page.evaluate(() => [
       document.documentElement.scrollWidth,
       window.innerWidth,
@@ -228,7 +230,7 @@ test.describe("matrix page (US1)", () => {
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
-    await expect(page.locator("#matrix[data-enhanced]")).toBeAttached();
+    await matrixReady(page);
     const region = page.locator(".matrix-scroll");
     expect(await region.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     const clipped = await page
@@ -244,7 +246,7 @@ test.describe("matrix page (US1)", () => {
   }) => {
     await page.setViewportSize({ width: 320, height: 800 });
     await page.goto("/#mx-discovery");
-    await expect(page.locator("#matrix[data-enhanced]")).toBeAttached();
+    await matrixReady(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       320,
     );
@@ -264,7 +266,7 @@ test.describe("matrix page (US1)", () => {
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
-    await expect(page.locator("#matrix[data-enhanced]")).toBeAttached();
+    await matrixReady(page);
     await expect(page.locator("#mx-all")).toHaveAttribute("aria-current", "true");
     const region = page.locator(".matrix-scroll");
     expect(await region.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
@@ -277,7 +279,7 @@ test.describe("matrix page (US1)", () => {
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
-    await expect(page.locator("#matrix[data-enhanced]")).toBeAttached();
+    await matrixReady(page);
     const category = matrix.columns[0]?.category ?? "";
     const inGroup = matrix.columns.filter((f) => f.category === category);
     await page.locator(`#mx-${category}`).click();
@@ -299,6 +301,7 @@ test.describe("matrix page (US1)", () => {
     await legend.evaluate((el) => {
       (el as HTMLElement).style.filter = "grayscale(1)";
     });
+    await onWholePixel(legend);
     await expect(legend).toHaveScreenshot("status-shapes.png");
   });
 
@@ -326,7 +329,7 @@ test.describe("matrix page (US1)", () => {
 
   test("looks right", async ({ page }) => {
     await page.goto("/");
-    await expect(page.locator("#matrix[data-enhanced]")).toBeAttached();
+    await matrixReady(page);
     await hideNightlyData(page);
     await expect(page).toHaveScreenshot("matrix.png", {
       mask: [page.locator("#matrix a.scan-link")],

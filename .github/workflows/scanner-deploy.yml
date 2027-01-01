@@ -1,7 +1,7 @@
 name: Scanner deploy
 
 # Builds the scanner image and deploys it to Scaleway (constitution VII): the image goes to the
-# Scaleway Container Registry and the Serverless Job definition that runs the nightly scan is
+# Scaleway Container Registry and the Serverless Job definition that runs the weekly scan is
 # pointed at it. Runs after the CI workflow has passed on main (never on a red commit, like the
 # site deploy) for the latest main snapshot, or by hand from main. The scan itself never runs on
 # GitHub; see docs/scanner.md.

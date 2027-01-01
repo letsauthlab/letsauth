@@ -234,7 +234,7 @@ function flow(t: Palette): string {
   </g>
 
   ${box(48, 60, 370, 92, "Specifications", ["MCP Authorization, OAuth, OIDC, WIMSE, A2A, EU acts.", "Every feature cites a revision and a section."])}
-  ${box(48, 168, 370, 92, "Observations", ["Vendor docs read by hand, public metadata read by", "the nightly scanner. Dated, with evidence, append-only."])}
+  ${box(48, 168, 370, 92, "Observations", ["Vendor docs read by hand, public metadata read by", "the weekly scanner. Dated, with evidence, append-only."])}
 
   ${box(492, 86, 290, 128, "data/ · YAML", ["Validated by a Zod schema at build.", "Changed only through reviewed", "pull requests. CC BY 4.0."], true)}
 

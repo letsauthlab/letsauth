@@ -26,7 +26,7 @@ const repo = "https://github.com/letsauthlab/letsauth";
       summary.notes.map((note) => <p class="ladder__lede">{note}</p>)
     ) : !view.scanned || ladder.length === 0 ? (
       <p class="ladder__lede" id="not-scanned">
-        No passive scan recorded yet for this server. The nightly run adds one when it can read the
+        No passive scan recorded yet for this server. The next scan adds one when it can read the
         server's metadata; until then the rows above show what documentation says.
       </p>
     ) : (

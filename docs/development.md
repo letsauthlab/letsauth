@@ -43,7 +43,7 @@ set.
 
 - **Unit tests** live in `tests/unit/` with fixtures in `tests/fixtures/`. They cover the matrix
   derivation, the standards graph, exports, citations, data validation and every scanner module
-  (guard, urls, checks, summary, append rule, nightly job). The scanner tests never make a network
+  (guard, urls, checks, summary, append rule, weekly job). The scanner tests never make a network
   request: fetch is stubbed with fixture responses.
 - **End-to-end tests** live in `tests/e2e/` and run against the built site. They check that pages
   read without JavaScript, that the islands work with it, accessibility with axe, and
@@ -81,7 +81,7 @@ the baselines with CI's browser, commits them to the branch and removes the labe
 that workflow does not start CI, so push any further commit (or merge the base branch) to get a
 green run. Update baselines only for intended changes.
 
-Scanner pull requests must not need new baselines: the scanner pages mark text the nightly run
+Scanner pull requests must not need new baselines: the scanner pages mark text a scanner run
 changes with `data-nightly`, and the screenshot tests fix those values and mask the report links.
 The record line under the header shows the newest observation's time on every page; it carries
 `data-record`, and `tests/e2e/screenshot.css` hides it while a screenshot is taken.
@@ -92,9 +92,9 @@ The record line under the header shows the newest observation's time on every pa
 `--write` appends the observations to `data/observations/<server-id>.yaml`. The checks are in
 `src/scanner/checks.ts`, the status table they implement in `specs/004-scanner/data-model.md`.
 Whenever a check's logic or evidence text changes, bump `SCANNER_VERSION` in
-`src/scanner/version.ts`: the next nightly run then re-observes every cell once.
+`src/scanner/version.ts`: the next run then re-observes every cell once.
 
-The nightly job itself (`pnpm scan:nightly`) needs a GitHub token and is meant for the Scaleway
+The scheduled job itself (`pnpm scan:nightly`) needs a GitHub token and is meant for the Scaleway
 job, not a laptop. `Dockerfile` builds its image; [`scanner.md`](scanner.md) describes the job
 and its deployment.
 

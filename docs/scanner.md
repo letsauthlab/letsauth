@@ -49,7 +49,7 @@ address are refused, whether they are a listed server's URL or an issuer found i
 
 ### robots.txt
 
-The scanner follows every rule in a host's `robots.txt` that names `letsauth-scanner`, in the nightly
+The scanner follows every rule in a host's `robots.txt` that names `letsauth-scanner`, in the scheduled
 job and when a contributor runs `pnpm scan`; there is no option to switch it off (spec 028,
 `src/scanner/robots.ts`). A group for `*` does not stop it. That departs from RFC 9309, and
 [the spec](../specs/028-robots-txt/spec.md#departure-from-rfc-9309) says why. Everything else, such as
@@ -72,7 +72,7 @@ what the documentation says; that observation stands, as [the append rule](#runn
 | 429, 5xx, timeout, no connection | requests nothing from this host, because a rule that names it may be there; tries again at the end of the run, and leaves known cells as last observed; the run summary names the host |
 | anything else: 4xx, a TLS failure, a redirect it cannot or must not follow | scans as if there were no file |
 
-A host whose `robots.txt` answers 5xx every night is therefore never scanned. The summary's Notes
+A host whose `robots.txt` answers 5xx at every run is therefore never scanned. The summary's Notes
 show it as `could not reach h (robots.txt: HTTP 500)`.
 
 ### Statuses
@@ -130,8 +130,8 @@ file; the scanner never writes a class.
 ```sh
 pnpm scan https://mcp.example.com/mcp     # a report in the terminal, nothing written
 pnpm scan notion                          # a listed server by id
-pnpm scan notion --write                  # append the observations the nightly rule would
-pnpm scan --all --write --summary out.md  # what the nightly job runs
+pnpm scan notion --write                  # append the observations the scheduled run would
+pnpm scan --all --write --summary out.md  # what the scheduled job runs
 pnpm scan notion --json                   # the report as JSON (contracts/report.md)
 ```
 
@@ -149,10 +149,23 @@ the cell as "held by hand" instead of writing over it. Nothing is edited;
 `pnpm check:append-only` passes by construction. A contributor who runs `--write` opens a pull
 request with the result like any other data change.
 
-## The nightly job
+## The weekly job
 
-A Scaleway Serverless Job runs `pnpm scan:nightly` (`scripts/scan-nightly.ts`) every night at
-03:17 UTC from the image `Dockerfile` builds. One run:
+A Scaleway Serverless Job runs `pnpm scan:nightly` (`scripts/scan-nightly.ts`; the name is from when
+it ran every night) each Monday at 03:17 Central European time, from the image `Dockerfile` builds.
+Why once a week: from 2026-10-17 to 2026-12-31 the nightly runs saw 23 changes between two known
+statuses, on 14 different nights. Replayed at other intervals, those changes show up:
+
+| Interval | Later, on average | At most | Never |
+|---|---|---|---|
+| a week | 3 days | 6 days | 1, which lasted two days |
+| 30 days | 13 days | 29 days | 2 |
+
+So `observedAt` says when the scanner first saw a status, up to a week after it changed. *Run job* in
+the Scaleway console starts a run at any time, for example after a check has changed or to merge a
+pull request that just missed its run.
+
+One run:
 
 1. goes through the open scanner pull requests (a `scanner/` branch of this repository against
    `main`), oldest first, and merges each one that is ready (see
@@ -169,7 +182,7 @@ A Scaleway Serverless Job runs `pnpm scan:nightly` (`scripts/scan-nightly.ts`) e
 5. runs `pnpm validate:data` and `pnpm check:append-only`; a failure aborts the run and nothing
    is pushed;
 6. when the scan appended nothing, logs "nothing to append" (or "nothing new beyond main and N open
-   scanner pull requests") and stops: a night that saw nothing new opens no pull request, unless
+   scanner pull requests") and stops: a run that saw nothing new opens no pull request, unless
    it replaces a stuck one that conflicts, or several stuck ones;
 7. otherwise commits to a new branch `scanner/<date>-<hhmm>` (UTC), pushes it, and opens one pull
    request `Scanner: <date> <hh:mm> UTC` whose description is the run summary (per server the
@@ -191,7 +204,7 @@ contract.
 
 ### How a scanner pull request merges
 
-The nightly job merges it itself (`src/scanner/merge.ts`, spec 027), because a merge by a GitHub
+The job merges it itself (`src/scanner/merge.ts`, spec 027), because a merge by a GitHub
 workflow's own token would not start the deployment. For each pull request it logs one of:
 
 | Verdict | When | What happens |
@@ -199,7 +212,7 @@ workflow's own token would not start the deployment. For each pull request it lo
 | merge | The scanner's App opened it, it only adds observations, CI passed, and the agentic review or a maintainer approved its last commit | Squash-merged |
 | stuck | It conflicts with `main`, CI failed or never started, or nothing approved it because the review did not run | The next pull request carries its observations, and it is closed |
 | held | The review or a person did not approve, or it contains anything else | Left alone until a maintainer merges or closes it |
-| wait | CI or the review still runs | The job asks again, and the next night if it has to |
+| wait | CI or the review still runs | The job asks again for 15 minutes, then at the next run |
 
 An approval counts only from the agentic review or from an owner, member or collaborator, because
 on a public repository anyone can submit one. An objection counts from anyone.
@@ -210,7 +223,8 @@ on a public repository anyone can submit one. An objection counts from anyone.
 **When none merges**, read the job's log: each open pull request has a line `#N: left open: <reason>`.
 For `no review approved it (the agentic review: failure)`, open the failed *Scanner review* run on
 the Actions tab. A 401 means that the secret `ANTHROPIC_API_KEY` is no longer valid: replace it,
-then use *Re-run failed jobs* on that run. The next night merges the pull request. For
+then use *Re-run failed jobs* on that run. The next scanner run merges the pull request; start one by hand
+rather than wait a week. For
 `listing workflow runs: HTTP 403`, give the scanner's App the permission *Actions: Read-only*; a public
 repository should not need it.
 
@@ -254,7 +268,7 @@ then checks each appended entry against the decision table and the evidence form
 one review: *Approve* when every entry holds, *Comment* with line comments when one does not. It
 names cells that moved from supported to unsupported or unknown in either case. It never requests
 changes and never merges, and it has no web access: it does not open the evidence URLs, because
-the scan never runs on GitHub. With passing CI its approval is enough for the nightly job to merge
+the scan never runs on GitHub. With passing CI its approval is enough for the job to merge
 the pull request.
 
 Set up once, by the owner: the repository secret `ANTHROPIC_API_KEY` (the agent's engine), and
@@ -295,7 +309,7 @@ Set up once, by the owner:
    - image: `rg.<region>.scw.cloud/<namespace>/letsauth-scanner:latest` (the first deploy run
      pushes it; the definition can be created before or after that),
    - command: `pnpm scan:nightly`,
-   - cron schedule: `17 3 * * *` (UTC),
+   - cron schedule: `17 3 * * 1`, time zone Europe/Berlin (Mondays at 03:17),
    - resources: 1 vCPU, 1 GB memory, timeout 30 minutes, no private network,
    - environment variables: `SCANNER_REPO=letsauthlab/letsauth`, `SCANNER_BASE=main`,
    - secrets: `SCANNER_APP_ID` and `SCANNER_APP_PRIVATE_KEY` (see "The scanner's GitHub App"), or
@@ -307,7 +321,7 @@ Set up once, by the owner:
    of the definition from step 2).
 4. Run the "Scanner deploy" workflow once by hand. From then on every merge that touches the
    scanner redeploys, and the job's next run uses the new image. Start the job once from the
-   console to get the first scanner pull request without waiting for the night.
+   console to get the first scanner pull request without waiting for Monday.
 
 The workflow never creates or changes the job's schedule, resources or secret; it only moves
 the image forward, so those settings stay where the owner put them.

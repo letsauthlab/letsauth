@@ -1,0 +1,21 @@
+id: qdrant-cloud
+name: "Qdrant Cloud"
+url: https://api.cloud.qdrant.io/mcp
+homepage: https://qdrant.tech
+transport: streamable-http
+listed: public-directory
+source: https://registry.modelcontextprotocol.io/v0.1/servers/io.qdrant%2Fqdrant-cloud/versions/latest
+access:
+  class: public
+  method: manual
+  evidence: "https://qdrant.tech/documentation/cloud-account-setup/ — Anyone can register with an email address, a Google account or a GitHub account."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+auth:
+  class: oauth
+  method: manual
+  evidence: "https://qdrant.tech/documentation/qdrant-mcp/cloud/ — OAuth for a named list of clients; a Cloud Management Key in the Authorization header is also accepted, and is the documented way for every other client."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+notes: >
+  The server manages Qdrant Cloud accounts and clusters; it does not read or write collections.

@@ -1,0 +1,19 @@
+id: sanity
+name: "Sanity"
+url: https://mcp.sanity.io
+homepage: https://www.sanity.io
+transport: streamable-http
+listed: public-directory
+source: https://registry.modelcontextprotocol.io/v0.1/servers/io.sanity.www%2Fmcp/versions/latest
+access:
+  class: public
+  method: manual
+  evidence: "https://www.sanity.io/docs/ai/mcp-server — Needs a Sanity account, which anyone can create on the sign-in page at the first connection."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+auth:
+  class: oauth
+  method: manual
+  evidence: "https://www.sanity.io/docs/ai/mcp-server — OAuth by default; a Sanity API token in the Authorization header is also accepted and then replaces OAuth."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"

@@ -1,0 +1,19 @@
+id: jotform
+name: "Jotform"
+url: https://mcp.jotform.com
+homepage: https://www.jotform.com
+transport: streamable-http
+listed: public-directory
+source: https://registry.modelcontextprotocol.io/v0.1/servers/com.jotform%2Fmcp/versions/latest
+access:
+  class: public
+  method: manual
+  evidence: "https://www.jotform.com/mcp/ — Any Jotform account can connect, on the free plan or a paid one, at no extra cost."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+auth:
+  class: oauth
+  method: manual
+  evidence: "https://www.jotform.com/developers/mcp/servers/jotform/ — OAuth 2.0 authorization code flow with PKCE and dynamic client registration; static bearer tokens are not supported."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"

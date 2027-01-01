@@ -1,0 +1,22 @@
+id: gocardless
+name: "GoCardless"
+url: https://mcp.gocardless.com/mcp
+homepage: https://gocardless.com
+transport: streamable-http
+listed: public-directory
+source: https://registry.modelcontextprotocol.io/v0.1/servers/com.gocardless%2Fgc-mcp/versions/latest
+access:
+  class: public
+  method: manual
+  evidence: "https://docs.gocardless.com/docs/developer-resources/testing-and-sandbox — Works with a sandbox account, which anyone can create, or with a live account."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+auth:
+  class: oauth
+  method: manual
+  evidence: "https://docs.gocardless.com/docs/developer-resources/mcp/terms — The terms for live access require OAuth to connect; the user signs in on a GoCardless page and chooses the permissions."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+notes: >
+  The documentation gives the address as https://mcp.gocardless.com; the registry entry has the
+  /mcp path that the atlas uses.

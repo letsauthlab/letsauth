@@ -1,0 +1,19 @@
+id: circleci
+name: "CircleCI"
+url: https://mcp.circleci.com/v1/mcp
+homepage: https://circleci.com
+transport: streamable-http
+listed: public-directory
+source: https://registry.modelcontextprotocol.io/v0.1/servers/com.circleci%2Fmcp/versions/latest
+access:
+  class: public
+  method: manual
+  evidence: "https://circleci.com/docs/guides/getting-started/first-steps/ — Anyone can sign up with an email address and create an organization; the MCP page names no plan or admin requirement."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+auth:
+  class: oauth
+  method: manual
+  evidence: "https://circleci.com/docs/guides/toolkit/connecting-to-the-circleci-mcp-server/ — OAuth 2 sign-in with a CircleCI account is recommended; a personal API token in the Authorization header is also accepted."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"

@@ -1,0 +1,19 @@
+id: gamma
+name: "Gamma"
+url: https://mcp.gamma.app/mcp
+homepage: https://gamma.app
+transport: streamable-http
+listed: public-directory
+source: https://github.com/jaw9c/awesome-remote-mcp-servers
+access:
+  class: public
+  method: manual
+  evidence: "https://developers.gamma.app/get-started/access-and-pricing — The MCP server is available on all plans."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+auth:
+  class: oauth
+  method: manual
+  evidence: "https://developers.gamma.app/mcp/gamma-mcp-server — OAuth 2.0 with PKCE; clients register through dynamic client registration, and only with redirect URIs that Gamma has approved."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"

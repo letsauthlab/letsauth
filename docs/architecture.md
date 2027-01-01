@@ -28,7 +28,7 @@ the command line and in CI. A product that needs a field the model lacks amends 
 ```
  specifications ─┐                                    ┌─▶ / and /mcp   the matrix, then server, requirement, revision and scan pages
  vendor docs ────┼─▶ pull request ─▶ data/ (YAML) ─▶ build ─┼─▶ /standards   the standards map
- nightly scanner ┘        ▲                           ├─▶ /explorer    delegation chains, toggles, tokens
+ weekly scanner  ┘        ▲                           ├─▶ /explorer    delegation chains, toggles, tokens
                           │                           ├─▶ /ledger      every status change, dated, with its evidence
                           │                           └─▶ *.json       exports under CC BY 4.0
                    review: CI green,
@@ -96,7 +96,7 @@ src/
                  page head and foot every page uses are in styles/global.css
   lib/           pure functions over the dataset: atlas matrix, standards graph, chains, exports, citations
   pages/         routes; file-system routing, every page pre-rendered
-  scanner/       the passive scanner: url guard, fetch, checks, summary, observations, nightly job
+  scanner/       the passive scanner: url guard, fetch, checks, summary, observations, weekly job
   schema/        Zod schemas, the contract for data/
   styles/        tokens.css (the one token system), global.css (shared surfaces), fonts.css
 tests/
@@ -132,7 +132,7 @@ OAuth metadata (the protected-resource and authorization-server well-known docum
 `WWW-Authenticate` challenge) unless a `robots.txt` rule for the scanner says no, never a token, a
 body or an authorization flow, and judges each passively observable requirement of the current MCP
 Authorization revision. It runs in exactly one place: a Scaleway Serverless Job in an EU region,
-every night, from the image `Dockerfile` builds. A run writes observations and opens one pull
+once a week, from the image `Dockerfile` builds. A run writes observations and opens one pull
 request; nothing on the site triggers a scan. [`scanner.md`](scanner.md) has the request list, the
 summary and the job.
 
