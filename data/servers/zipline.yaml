@@ -1,0 +1,18 @@
+id: zipline
+name: "Zipline"
+url: https://zipline.fast/mcp
+homepage: https://zipline.fast
+transport: streamable-http
+listed: opt-in
+access:
+  class: public
+  method: manual
+  evidence: "https://zipline.fast/docs/mcp — Anyone with a GitHub account signs in with GitHub and approves the connection; the Zipline account is self-service."
+  observedAt: 2026-12-28T11:00:00Z
+  observedBy: "shmuelhizmi (documentation pass with Claude Code)"
+auth:
+  class: oauth
+  method: manual
+  evidence: "https://zipline.fast/docs/mcp — The endpoint signs in with OAuth, so there is no key to copy; access lasts 30 days."
+  observedAt: 2026-12-28T11:00:00Z
+  observedBy: "shmuelhizmi (documentation pass with Claude Code)"

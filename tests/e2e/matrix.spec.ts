@@ -10,6 +10,7 @@ import {
   expectNoSeriousA11yViolations,
   hideNightlyData,
   matrixReady,
+  onWholePixel,
 } from "./helpers";
 
 const data = getDataset();
@@ -303,6 +304,7 @@ test.describe("matrix page (US1)", () => {
     await legend.evaluate((el) => {
       (el as HTMLElement).style.filter = "grayscale(1)";
     });
+    await onWholePixel(legend);
     await expect(legend).toHaveScreenshot("status-shapes.png");
   });
 
