@@ -28,7 +28,12 @@ permissions:
   contents: read
   pull-requests: read
 
-engine: claude
+# An approval leads to a merge, so the reviewer is a strong model; medium effort keeps the cost of
+# a review in check. Both are pinned here, not in a repository variable, so a change is reviewed.
+engine:
+  id: claude
+  model: claude-opus-5-6
+  args: ["--effort", "medium"]
 
 timeout-minutes: 15
 
@@ -77,6 +82,12 @@ steps:
       echo "only appended scan results"
 
 safe-outputs:
+  # the check of the agent's output for injected instructions runs on a small model; without this it
+  # would inherit the reviewer's
+  threat-detection:
+    engine:
+      id: claude
+      model: claude-haiku-5-5
   submit-pull-request-review:
     max: 1
     # APPROVE when every entry holds; COMMENT otherwise, so a person decides. The workflow never
