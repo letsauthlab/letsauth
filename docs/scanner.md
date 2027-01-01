@@ -301,6 +301,12 @@ changes and never merges, and it has no web access: it does not open the evidenc
 the scan never runs on GitHub. With passing CI its approval is enough for the job to merge
 the pull request.
 
+The reviewer is Claude Opus 5.6 at medium effort; gh-aw's check of its output for injected
+instructions runs on Claude Haiku 5.5. Both are set in the workflow's frontmatter (`engine` and
+`safe-outputs.threat-detection`), so the repository variables `GH_AW_MODEL_*` have no effect. When
+`gh aw compile` cannot look up the commit of its own action (the error `CTR-002: [action-pin]`), pass
+the one the lock file already names: `--action-mode action --action-tag <sha>`.
+
 Set up once, by the owner: the repository secret `ANTHROPIC_API_KEY` (the agent's engine), and
 Settings → Actions → General → *Allow GitHub Actions to create and approve pull requests*, without
 which the approving review is refused. The approval comes from `github-actions[bot]`, not from
