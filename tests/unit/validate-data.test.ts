@@ -60,6 +60,26 @@ describe("scripts/validate-data.ts", () => {
     );
   });
 
+  it("names a fact with a dangling citation or a field no record keeps (022)", () => {
+    expect(result.stderr).toMatch(/facts\.yaml\[0\]\.cites: revision "rfc8414@rfc"/);
+    expect(result.stderr).toMatch(
+      /facts\.yaml\[1\]\.fields\[0\]: "revocation_endpoint" is not recorded for a protected-resource/,
+    );
+  });
+
+  it("names what does not fit inside a surface record (022, rule 9)", () => {
+    const at = String.raw`surfaces\/stripe\.yaml\[0\]\.documents`;
+    expect(result.stderr).toMatch(new RegExp(`${at}\\[1\\]\\.issuer: .*other.* is not named`));
+    expect(result.stderr).toMatch(new RegExp(`${at}\\[1\\]\\.url: .*"other\\.example\\.com"`));
+    expect(result.stderr).toMatch(new RegExp(`${at}\\[2\\]\\.url: .*"mcp\\.stripe\\.com"`));
+    expect(result.stderr).toMatch(new RegExp(`${at}\\[2\\]\\.malformed: needs a document`));
+  });
+
+  it("refuses a field outside the list and a set that is not sorted (022)", () => {
+    expect(result.stderr).toMatch(/surfaces\/stripe\.yaml\[1\].*declares: .*resource_name/);
+    expect(result.stderr).toMatch(/bearer_methods_supported: must be sorted/);
+  });
+
   it("passes on the real data", () => {
     const ok = run("scripts/validate-data.ts", []);
     expect(ok.status, ok.stderr).toBe(0);
@@ -68,6 +88,23 @@ describe("scripts/validate-data.ts", () => {
 });
 
 describe("scripts/check-observations-append-only.ts", () => {
+  it("covers surface records too (022)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "append-only-"));
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, stdio: "pipe" });
+    git("init", "-q", "-b", "main");
+    mkdirSync(join(dir, "data/surfaces"), { recursive: true });
+    const file = join(dir, "data/surfaces/stripe.yaml");
+    writeFileSync(file, "- server: stripe\n  endpoint: https://a.example/\n");
+    git("add", ".");
+    git("-c", "user.email=t@example.org", "-c", "user.name=t", "commit", "-q", "-m", "seed");
+    writeFileSync(file, "- server: stripe\n  endpoint: https://b.example/\n");
+    const changed = run("scripts/check-observations-append-only.ts", ["HEAD"], dir);
+    expect(changed.status).not.toBe(0);
+    expect(changed.stderr).toMatch(
+      /surfaces\/stripe\.yaml\[0\]: existing record changed or removed/,
+    );
+  });
+
   it("fails naming the changed entry index", () => {
     const dir = mkdtempSync(join(tmpdir(), "append-only-"));
     const git = (...args: string[]) =>

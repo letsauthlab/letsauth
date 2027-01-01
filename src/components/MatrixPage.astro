@@ -15,12 +15,12 @@ import {
   AUTH_LABEL,
   AUTH_ORDER,
   accessOf,
-  authOf,
   countBy,
 } from "@/lib/classes";
 import { getDataset } from "@/lib/data";
 import { CATEGORY_LABEL, PARTY_LABEL, STATUS_ORDER } from "@/lib/labels";
 import { latestScan, passiveChecks } from "@/lib/scanner";
+import { authIn } from "@/lib/surfaces";
 import ClassIcon from "./ClassIcon.astro";
 import Crumbs from "./Crumbs.astro";
 import Matrix from "./Matrix.svelte";
@@ -63,7 +63,7 @@ const scannerChecks = passiveChecks(data, revisionId).length;
 
 // the access and auth classes of the listed servers (009), for the filters and the legend
 const accessCounts = countBy(matrix.rows, ACCESS_ORDER, accessOf);
-const authCounts = countBy(matrix.rows, AUTH_ORDER, authOf);
+const authCounts = countBy(matrix.rows, AUTH_ORDER, authIn(data));
 ---
 
 {home && <slot name="hero" />}

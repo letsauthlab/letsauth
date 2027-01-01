@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { ACCESS_ORDER, AUTH_ORDER, accessOf, authOf, countBy, hasNoOAuth } from "@/lib/classes";
+import { ACCESS_ORDER, AUTH_ORDER, accessOf, authOf, countBy, isNoOAuth } from "@/lib/classes";
 import { getDataset } from "@/lib/data";
-import { type Auth, type Server, serverSchema } from "@/schema";
+import { type Auth, type Server, type Surface, serverSchema } from "@/schema";
 
 const base: Server = {
   id: "example",
@@ -34,13 +34,32 @@ describe("accessOf / authOf (009 FR-002)", () => {
   });
 });
 
-describe("hasNoOAuth (009 FR-005)", () => {
-  it("is true only for api-key and none; unknown and missing are scanned like OAuth", () => {
-    expect(hasNoOAuth(base)).toBe(false);
-    expect(hasNoOAuth({ ...base, auth: stated("oauth") })).toBe(false);
-    expect(hasNoOAuth({ ...base, auth: stated("unknown") })).toBe(false);
-    expect(hasNoOAuth({ ...base, auth: stated("api-key") })).toBe(true);
-    expect(hasNoOAuth({ ...base, auth: stated("none") })).toBe(true);
+describe("the class the scan saw (022)", () => {
+  const saw = (cls: Auth["class"]) =>
+    ({
+      auth: { class: cls, evidence: "https://mcp.example.com/mcp — HTTP 401" },
+    }) as Surface;
+
+  it("is shown where the file states none or says unknown, and is marked", () => {
+    const surface = saw("oauth");
+    expect(authOf(base, surface)).toEqual({ value: "oauth", derived: false, seen: surface });
+    expect(authOf({ ...base, auth: stated("unknown") }, surface).value).toBe("oauth");
+    expect(authOf(base, saw("unknown"))).toMatchObject({ value: "unknown", derived: false });
+  });
+
+  it("never replaces what a person stated", () => {
+    expect(authOf({ ...base, auth: stated("api-key") }, saw("oauth"))).toEqual({
+      value: "api-key",
+      derived: false,
+    });
+    // a scan that cannot tell adds nothing to a person who said so and why
+    expect(authOf({ ...base, auth: stated("unknown") }, saw("unknown")).seen).toBeUndefined();
+  });
+});
+
+describe("isNoOAuth (009 FR-005)", () => {
+  it("is true only for api-key and none", () => {
+    expect(AUTH_ORDER.filter(isNoOAuth)).toEqual(["api-key", "none"]);
   });
 });
 

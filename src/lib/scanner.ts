@@ -2,7 +2,7 @@ import { type CheckResult, passiveFeatures, REPORT_VERSION, type Report } from "
 import { NOT_SCANNED, noOAuth, type Summary, summarize } from "../scanner/summary";
 import { wellKnownPrmUrls } from "../scanner/urls";
 import { SCANNER_ID } from "../scanner/version";
-import type { Feature, FeatureRevision, Observation, Server } from "../schema";
+import type { Feature, FeatureRevision, Observation, Server, Surface } from "../schema";
 import {
   CATEGORY_ORDER,
   currentRevision,
@@ -10,8 +10,9 @@ import {
   getSpec,
   observationsFor,
 } from "./atlas";
-import { authOf, hasNoOAuth } from "./classes";
+import { authOf, isNoOAuth } from "./classes";
 import type { Dataset } from "./data";
+import { newestSurface } from "./surfaces";
 
 /**
  * The scanner as a view on the model, for the pages: the report for a server is the set of its
@@ -41,10 +42,12 @@ export interface ScanView {
   server: Server;
   revisionId: string;
   checks: CheckResult[];
-  /** The newest scanner observation date across the checks; undefined when never scanned. */
+  /** The newest date across the scanner's observations and its surface record; undefined when never scanned. */
   scannedAt?: string;
   scanned: boolean;
   summary: Summary;
+  /** What the server declared at the newest scan that saw something new (022). */
+  surface?: Surface;
 }
 
 /** True for an observation the scanner wrote (any version). */
@@ -88,18 +91,20 @@ export function latestScan(
       observedAt: obs?.observedAt,
     };
   });
-  const scanned = scannedAt !== undefined;
+  // a server without OAuth has a surface record and no observation of the scanner (022)
+  const observed = scannedAt !== undefined;
+  const surface = newestSurface(data, server.id);
+  if (surface && (!scannedAt || Date.parse(surface.observedAt) > Date.parse(scannedAt)))
+    scannedAt = surface.observedAt;
+  const auth = authOf(server, surface).value;
   return {
     server,
     revisionId,
+    surface,
     checks,
     scannedAt,
-    scanned,
-    summary: hasNoOAuth(server)
-      ? noOAuth(authOf(server).value as "api-key" | "none")
-      : scanned
-        ? summarize(checks)
-        : NOT_SCANNED,
+    scanned: scannedAt !== undefined,
+    summary: isNoOAuth(auth) ? noOAuth(auth) : observed ? summarize(checks) : NOT_SCANNED,
   };
 }
 
@@ -136,6 +141,7 @@ export function reportFromView(view: ScanView, generatedAt = new Date().toISOStr
     checks: view.checks,
     summary: view.summary,
     observations: [],
+    surface: view.surface ? { record: view.surface, unreached: [] } : null,
   };
 }
 
@@ -177,8 +183,9 @@ const shortAnswer = (answer: string) => answer.replace(/\s*\(.*\)$/s, "").trim()
 /**
  * The requests behind a report, in the order the scanner makes them: protected resource
  * metadata (path-aware, then root), the endpoint (GET, then POST), any other document (the
- * challenge's pointer), then the authorization server. Read from the evidence of the newest
- * scanner observation of each check; one line per method and address, the newest answer wins.
+ * challenge's pointer), then the authorization server, then what only the facts use (022). Read
+ * from the evidence of the newest scanner observation of each check and from the newest surface
+ * record; one line per method and address, the newest answer wins.
  * A recorded report keeps no request log of its own (`requests` is empty), so the evidence is
  * what it records.
  */
@@ -198,27 +205,47 @@ export function requestLadder(view: ScanView): LadderLine[] {
       current.read.push(field);
     }
   };
-  for (const check of view.checks) {
-    if (!check.observedAt) continue;
-    const m = check.evidence.match(EVIDENCE);
-    if (!m?.[1] || !m[2]) continue;
+  const fromEvidence = (evidence: string, observedAt: string) => {
+    const m = evidence.match(EVIDENCE);
+    if (!m?.[1] || !m[2]) return;
     const [, url, answer, note = ""] = m;
-    const at = Date.parse(check.observedAt);
+    const at = Date.parse(observedAt);
     if (sameUrl(url, target)) {
       const steps = [...note.matchAll(LADDER_STEP)];
       if (steps.length > 0) {
         for (const [, method, word] of steps) add(method as "GET" | "POST", url, word ?? "", at);
-        continue;
+        return;
       }
       add("GET", url, shortAnswer(answer), at);
-      continue;
+      return;
     }
     add("GET", url, shortAnswer(answer), at, note.match(FIELD)?.[1]);
+  };
+  for (const check of view.checks)
+    if (check.observedAt) fromEvidence(check.evidence, check.observedAt);
+  // the surface record (022) adds the documents no check reads, and the fields of those they do
+  const facts = new Map<string, number>();
+  if (view.surface) {
+    const { auth, documents, observedAt } = view.surface;
+    if (![...lines.values()].some((l) => sameUrl(l.url, target)))
+      fromEvidence(auth.evidence, observedAt);
+    documents.forEach((doc, i) => {
+      const known = lines.get(`GET ${doc.url}`);
+      const answer = shortAnswer(doc.answer);
+      if (!known) {
+        add("GET", doc.url, answer, Date.parse(observedAt));
+        facts.set(doc.url, i);
+      }
+      const line = known ?? lines.get(`GET ${doc.url}`);
+      for (const field of Object.keys(doc.declares ?? {}))
+        if (line?.answer === answer && !line.read.includes(field)) line.read.push(field);
+    });
   }
   const stage = (url: string) => {
     const i = prm.findIndex((p) => sameUrl(p, url));
     if (i >= 0) return i;
     if (sameUrl(url, target)) return 10;
+    if (facts.has(url)) return 40 + (facts.get(url) ?? 0);
     if (/\/\.well-known\/(oauth-authorization-server|openid-configuration)/.test(url)) return 30;
     return 20;
   };

@@ -5,7 +5,8 @@ The scanner (roadmap 004, `specs/004-scanner/`; the discovery challenge check is
 `specs/010-discovery-strategies/`) automates what the MCP auth atlas did by hand: it reads the
 public authorization metadata of every listed server, judges the passively observable
 requirements of the current MCP Authorization revision, and writes the result as observations,
-each with the URL it read as evidence. It is the one piece of the project
+each with the URL it read as evidence. Beside them it records what each server declares, as a
+[surface record](#what-a-server-declares) (spec 022). It is the one piece of the project
 that contacts other servers, and it runs in exactly one place: a scheduled job on the project's
 own backend (Scaleway, EU region). Nothing on the site triggers a scan, and the only output of a
 run is a pull request against this repository.
@@ -36,10 +37,16 @@ credentials:
    host or a plain-http pointer is refused and recorded);
 4. for the first issuer in `authorization_servers`:
    `/.well-known/oauth-authorization-server<path>`, `/.well-known/openid-configuration<path>` and
-   `<path>/.well-known/openid-configuration` (the three locations the MCP specification names).
+   `<path>/.well-known/openid-configuration` (the three locations the MCP specification names);
+5. for the facts alone (spec 022): the same three locations for each further issuer, at most five
+   issuers in all; `https://h/p/server-card`, the address MCP reserves for a Server Card, when the
+   server speaks streamable HTTP; and `https://h/.well-known/ai-catalog.json`. No check reads these
+   answers. When the endpoint could not be reached in step 2, the last two are not asked for.
 
-That is all: at most eleven requests, three of them for `robots.txt`, never with a token, never a body sent, never a protocol
-message, never an authorization flow. The request to the endpoint reads what the specification requires
+That is all: at most 13 requests, three of them for `robots.txt`, and at most four more for each further
+issuer; never with a token, never a body sent, never a protocol message, never an authorization flow.
+A catalogue on the vendor's main domain is not looked for, and a card that only the catalogue knows is
+not followed. `specs/022-passive-signals/spec.md` says why both are public metadata. The request to the endpoint reads what the specification requires
 the server to tell every client without a token; `specs/008-discovery-challenge/spec.md` says
 why that is still a passive scan under the constitution. Redirects are followed only to the same
 host over HTTPS; only those of a `robots.txt` may lead to another host. URLs that are not
@@ -119,25 +126,48 @@ observations for it.
 
 The report also carries an `authSuggestion` (009): `oauth` when a 401 challenge named a
 `resource_metadata` pointer or a protected resource metadata document was found by either route,
-`none` when a step of the ladder was accepted with 200, otherwise null (a bare 401 settles
-nothing: a bearer challenge may guard an API key as well as an OAuth token). When the suggestion
-differs from the server's stated `auth` class, or the class is not stated, the run summary's Notes
-column says so. Like the stale-URL note, it is a hint for the maintainer, fixed in the server
-file; the scanner never writes a class.
+`none` when a step of the ladder was answered like a client without credentials (an event stream, or
+JSON for the `POST`; a web page says nothing), otherwise null (a bare 401 settles
+nothing: a bearer challenge may guard an API key as well as an OAuth token). The surface record
+keeps it. Where the server file states no `auth` class, or `unknown`, the site shows what the scan saw,
+and a server that turns out to need no sign-in is not judged. When the scan contradicts a stated class,
+the run summary's Notes column says so. Like the stale-URL note, that is a hint for the maintainer,
+fixed in the server file; the scanner never changes a statement.
+
+## What a server declares
+
+Most of what the metadata says is neither right nor wrong: whether a server offers refresh tokens, lets
+an app without a secret connect, or has a Server Card. Such a *fact* has no status and is never counted
+(`docs/data-model.md` › Fact). It says what the server declares, not that it is true: a listed grant may
+be meant for the vendor's other APIs, and a listed revocation endpoint may not work. Testing that needs
+a signed-in scan (roadmap 025). The scanner does not answer the facts either. It copies the fields they need into
+a surface record in `data/surfaces/<server>.yaml`, and the site works out the answers
+(`src/lib/facts.ts`), so a better reading needs no new scan.
+
+- Only the fields in `src/schema/surface.ts` are copied, each in a narrow form. A value of another form
+  is named in `malformed`. Descriptions and other free text are not copied: they are a third party's
+  words in a public repository.
+- A record is written when the server has none, or when something in it is new. A failure on the way is
+  never new: what could not be reached counts as before, and when it was known before, nothing is
+  written. The summary then says `surface record not renewed`.
+- Every listed server gets one, also a server without OAuth, which gets no observations.
+
+To record another field, add it to `declaredFields` and the next run writes it. To ask another question,
+add the fact to `data/facts.yaml` and its reader to `src/lib/facts.ts`; a test holds the two together.
 
 ## Running it
 
 ```sh
 pnpm scan https://mcp.example.com/mcp     # a report in the terminal, nothing written
 pnpm scan notion                          # a listed server by id
-pnpm scan notion --write                  # append the observations the scheduled run would
+pnpm scan notion --write                  # append what the scheduled run would
 pnpm scan --all --write --summary out.md  # what the scheduled job runs
 pnpm scan notion --json                   # the report as JSON (contracts/report.md)
 ```
 
 `--write` appends only what the append rule says. The scanner compares with its own last
 observation of a cell, never with a person's: it writes when it has none, when its last one came
-from an older scanner version, or when the status or the evidence differ from what it sees now.
+from a version with older checks, or when the status or the evidence differ from what it sees now.
 A cell that rests on a request that failed on the way shows no change of the server: it is `unknown`
 for that reason, or judged from the next source in line. It is written only when the scanner has no
 observation of it, or when it was judged from the very document the last one was. Otherwise the cell
@@ -171,14 +201,12 @@ One run:
    `main`), oldest first, and merges each one that is ready (see
    [How a scanner pull request merges](#how-a-scanner-pull-request-merges));
 2. shallow-clones `main` with the job's GitHub token, installs dependencies and lays the
-   observations of the pull requests still open over the clone, so the append rule compares with
-   pending evidence as well as with `main` (spec 018);
+   observations and surface records of the pull requests still open over the clone, so the append
+   rules compare with pending evidence as well as with `main` (spec 018);
 3. runs `pnpm scan --all --write --summary scan-summary.md` over every listed server that is not
-   withdrawn, has an HTTP transport and whose `auth` class is not `api-key` or `none` (a server
-   that fails does not stop the run; one whose class is not yet stated is scanned, and the
-   summary says what its endpoint's answer suggests);
-4. takes the observations of *held* pull requests back out, so each file is `main`'s text, then the
-   observations of the *stuck* ones, then what this scan appended;
+   withdrawn and has an HTTP transport (a server that fails does not stop the run);
+4. takes the entries of *held* pull requests back out, so each file is `main`'s text, then the
+   entries of the *stuck* ones, then what this scan appended;
 5. runs `pnpm validate:data` and `pnpm check:append-only`; a failure aborts the run and nothing
    is pushed;
 6. when the scan appended nothing, logs "nothing to append" (or "nothing new beyond main and N open
@@ -186,7 +214,8 @@ One run:
    it replaces a stuck one that conflicts, or several stuck ones;
 7. otherwise commits to a new branch `scanner/<date>-<hhmm>` (UTC), pushes it, and opens one pull
    request `Scanner: <date> <hh:mm> UTC` whose description is the run summary (per server the
-   scan summary, the cells appended and the checks that could not be judged) and names the
+   scan summary, the cells appended, the checks that could not be judged and what is new in its
+   surface record) and names the
    earlier pull requests it replaces or was compared with; then it closes the ones it replaces;
 8. waits for CI and the review of that pull request, up to 15 minutes, and merges it when both
    passed. If they are not done by then, the next run merges it in step 1.
@@ -209,7 +238,7 @@ workflow's own token would not start the deployment. For each pull request it lo
 
 | Verdict | When | What happens |
 |---|---|---|
-| merge | The scanner's App opened it, it only adds observations, CI passed, and the agentic review or a maintainer approved its last commit | Squash-merged |
+| merge | The scanner's App opened it, it only adds observations and surface records, CI passed, and the agentic review or a maintainer approved its last commit | Squash-merged |
 | stuck | It conflicts with `main`, CI failed or never started, or nothing approved it because the review did not run | The next pull request carries its observations, and it is closed |
 | held | The review or a person did not approve, or it contains anything else | Left alone until a maintainer merges or closes it |
 | wait | CI or the review still runs | The job asks again for 15 minutes, then at the next run |
@@ -262,9 +291,10 @@ To rotate, generate a new private key on the App's page, replace the secret, del
 **The agentic review.** `.github/workflows/scanner-review.md` is a GitHub Agentic Workflow
 (gh-aw, spec 018), compiled by `gh aw compile` to `scanner-review.lock.yml`; edit the Markdown,
 recompile with the version the lock's first line names, commit both. It runs on every scanner pull request (opened by
-`letsauth-scanner[bot]` from a `scanner/` branch, touching `data/observations/`). A shell step
-first fails the run when the pull request changes anything else or removes a line. The agent
-then checks each appended entry against the decision table and the evidence format and submits
+`letsauth-scanner[bot]` from a `scanner/` branch, touching `data/observations/` or `data/surfaces/`). A
+shell step first fails the run when the pull request changes anything else or removes a line. The agent
+then checks each appended observation against the decision table and the evidence format, and each
+surface record against its own evidence (CI validates the form of its values), and submits
 one review: *Approve* when every entry holds, *Comment* with line comments when one does not. It
 names cells that moved from supported to unsupported or unknown in either case. It never requests
 changes and never merges, and it has no web access: it does not open the evidence URLs, because
@@ -280,13 +310,15 @@ apply.
 **Reviewing a scanner pull request** that is held. Open each evidence URL in the diff; it is the metadata
 document that decided the status. `unknown` means the scanner could not tell (the evidence names
 the failure, or the `robots.txt` rule), not that the feature is missing. A wrong status is never fixed by editing the
-entry: fix the check in `src/scanner/checks.ts`, bump `SCANNER_VERSION`, and the next run
-re-observes every cell.
+entry: fix the check in `src/scanner/checks.ts`, bump `SCANNER_VERSION` and `CHECKS_SINCE`, and the next
+run re-observes every cell.
 
-**When to bump `SCANNER_VERSION`** (`src/scanner/version.ts`): whenever a check's logic or its
-evidence text changes (0.3.0: the endpoint ladder, the scope challenge and the scope fallbacks). The append rule treats cells written by an older version as not yet
-measured, so the next run rewrites them all. A change that only alters the text for some cells
-may skip the bump when the evidence comparison already re-observes exactly those cells: spec 018
+**When to bump the version** (`src/scanner/version.ts`): `SCANNER_VERSION` whenever the scanner requests,
+judges or writes something else. When that is a check's logic or its evidence text (0.3.0: the endpoint
+ladder, the scope challenge and the scope fallbacks), raise `CHECKS_SINCE` to the same version: the append
+rule treats cells written by an older version as not yet measured, so the next run rewrites them all.
+0.5.0 added the surface records and left the checks as they were, so `CHECKS_SINCE` stayed at 0.4.0 and no
+cell was repeated. A change that only alters the text for some cells may leave `CHECKS_SINCE` alone when the evidence comparison already re-observes exactly those cells: spec 018
 sorted the values of `scopes_supported` and `code_challenge_methods_supported` in the evidence
 (a server may return the same set in any order) without one.
 
@@ -341,7 +373,8 @@ MAY     2 checks   unsupported 2
 The levels are never added up into one number, and nothing on the site sorts servers by a scan.
 There is no report page of its own: the server page is where a scan shows. Its status panel
 prints the counts and the date, the checks are rows of its feature tables (marked passive scan,
-with the metadata each read), and "What the scanner asked" lists the requests behind them. The
+with the metadata each read), "What it declares" holds the facts, and "What the scanner asked" lists the
+requests behind both. The
 atlas matrix shows the cells themselves and a faint trace mark (a link named "scan") next to
 each server name that opens that section. `/mcp/servers/<id>/scan/` forwards to the server page; `scan.json` stays.
 
@@ -351,8 +384,8 @@ unknown. Protected resource metadata may be served at a well-known location or a
 `WWW-Authenticate` challenge; the scanner reads both, so a server that offers only the challenge
 counts as meeting discovery, and the summary says in a sentence when a count differs from its
 row. Deprecated requirements are counted under their own level. Servers whose `auth` class
-(`docs/data-model.md` › Server, roadmap 009) is `api-key` or `none` are not scanned and read
-"No OAuth"; the class is an evidenced statement on the server file.
+(`docs/data-model.md` › Server, roadmap 009) is `api-key` or `none` have no counts and read
+"No OAuth"; the class is an evidenced statement on the server file or, without one, what the scan saw.
 
 ## What there is not
 
@@ -375,8 +408,8 @@ A rule for `*` is not enough; [robots.txt](#robotstxt) has the reason.
 To take the server off the atlas as well, they withdraw it through the
 [issue form](https://github.com/letsauthlab/letsauth/issues/new?template=observation.yml) ("withdraw
 my server"); a withdrawn server is never contacted again. The scanner only ever reads what a
-server publishes for every client, the well-known documents and the challenge it sends to anyone
-without a token, and identifies itself in every request.
+server publishes for every client, its metadata, its Server Card and catalogue, and the challenge it
+sends to anyone without a token, and identifies itself in every request.
 
 ### Transport safety
 

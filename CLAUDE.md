@@ -24,14 +24,18 @@ front page and advertises the lab; keep working notes out of it.
   pull request (see `docs/atlas-maintenance.md`). Update them only for intended changes.
 - `pnpm observe <server> <feature> <status> --by <handle> --evidence <url|note>` — appends one
   validated manual observation (`docs/atlas-maintenance.md`). Observations are never edited.
-- `pnpm check:append-only` — fails if an existing observation entry was edited or removed.
+- `pnpm check:append-only` — fails if an existing observation or surface record was edited or removed.
 - `pnpm scan <url>|<server-id>|--all [--write]` — the passive scanner (`docs/scanner.md`). The only
-  command in the repo that contacts a third-party server; `--write` appends observations.
+  command in the repo that contacts a third-party server; `--write` appends observations and surface
+  records.
 
 ## Conventions
 
 - Data is YAML under `data/`, one entity per file; observations are append-only lists per server.
 - Every feature cites a spec revision and section; the build fails on a dangling citation.
+- What a server declares without a right answer is a fact (`data/facts.yaml`), worked out at build time
+  from its newest surface record (`data/surfaces/<server>.yaml`, append-only, written by the scan). A
+  fact has no status and is never counted.
 - `unknown` is a real status. Never render missing data as `unsupported`.
 - Explorer scenarios live in `data/scenarios/`, one file each; every step and toggle cites a
   revision and section, and the diagram, the step list and the token views are all rendered from

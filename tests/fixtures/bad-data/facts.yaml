@@ -1,0 +1,12 @@
+- id: dangling
+  name: A fact that cites nothing
+  about: Its revision does not exist.
+  document: authorization-server
+  fields: [revocation_endpoint]
+  cites: { spec: rfc8414, revision: rfc, section: "2" }
+- id: unrecorded
+  name: A fact read from a field no record keeps
+  about: The field is not in the list.
+  document: protected-resource
+  fields: [revocation_endpoint]
+  cites: { spec: mcp-authorization, revision: "2026-07-28", section: "x" }

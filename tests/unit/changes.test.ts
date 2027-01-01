@@ -53,6 +53,8 @@ const obs = (
 
 const data: Dataset = {
   relations: [],
+  facts: [],
+  surfaces: [],
   scenarios: [],
   vulnerabilities: [],
   specs: [

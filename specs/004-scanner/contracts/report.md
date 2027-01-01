@@ -77,7 +77,11 @@ the site. Produced by `scan()` in `src/scanner/` and, for recorded reports, by `
     { "server": "example", "feature": "mcp.prm.well-known", "revision": { … },
       "status": "supported", "method": "passive-scan", "observedAt": "…",
       "observedBy": "scanner@0.1.0", "evidence": "…" }
-  ]                                        // empty when `target.server` is null
+  ],                                       // empty when `target.server` is null or has no OAuth (022)
+  "surface": {                             // spec 022; null in a recorded report without one
+    "record": { … },                       // validates against `surfaceSchema`; what the server declares
+    "unreached": []                        // parts of it that could not be read: "auth" or documents
+  }
 }
 ```
 

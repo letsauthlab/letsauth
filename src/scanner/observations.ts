@@ -5,15 +5,16 @@ import { currentCell } from "../lib/atlas";
 import { AUTH_LABEL, authOf } from "../lib/classes";
 import type { Dataset } from "../lib/data";
 import { isScannerObservation, newestScannerObservation } from "../lib/scanner";
-import type { Observation, ObservationMethod, ObservationStatus, Server } from "../schema";
+import type { Observation, ObservationMethod, ObservationStatus, Server, Surface } from "../schema";
 import type { Report } from "./report";
 import { unreachedHosts } from "./run";
-import { OBSERVER } from "./version";
+import { surfaceChanges } from "./surface";
+import { checkedBefore, OBSERVER } from "./version";
 
 /**
  * The append rule (data-model.md): the scanner compares with its own last observation of the
- * cell, never with a person's. It appends when it has none, when its last one came from an
- * older scanner version, or when status or evidence differ from what it sees now. A newer
+ * cell, never with a person's. It appends when it has none, when its last one came from a version
+ * with older checks (`CHECKS_SINCE`), or when status or evidence differ from what it sees now. A newer
  * manual or vendor-claim observation therefore stands until the scanner sees something new; when
  * such an observation disagrees with the scan, the cell is reported as held (`heldCells`).
  * A cell that rests on a request that failed on the way (`unreached`, spec 027) shows no change
@@ -45,7 +46,7 @@ export function toAppend(report: Report, data: Dataset): Observation[] {
     if (mine && unreached.has(obs.feature) && !sameDocument(mine, obs)) continue;
     if (
       !mine ||
-      mine.observedBy !== OBSERVER ||
+      checkedBefore(mine.observedBy) ||
       mine.status !== obs.status ||
       mine.evidence !== obs.evidence
     ) {
@@ -111,8 +112,8 @@ export function unreachedNote(
   return `could not reach ${unreachedHosts(report).join(", ")}; ${plural(kept, "cell")} left as last observed`;
 }
 
-/** Appends entries to a `data/observations/<server>.yaml` list; creates the file when missing. */
-export function appendObservations(filePath: string, entries: Observation[]): void {
+/** Appends entries to a server's list (`data/observations/`, `data/surfaces/`), creating the file. */
+export function appendEntries(filePath: string, entries: readonly (Observation | Surface)[]): void {
   if (entries.length === 0) return;
   const existing = existsSync(filePath) ? readFileSync(filePath, "utf8") : "";
   const text = stringify(entries, { lineWidth: 0 });
@@ -122,28 +123,26 @@ export function appendObservations(filePath: string, entries: Observation[]): vo
 }
 
 /**
- * One line for the maintainer when what the endpoint answered does not sit with the server's auth
- * class (009): the class is `unknown` and the scan suggests one, or the class and the suggestion
- * differ. Never an observation; the class is corrected in the server file, by pull request.
+ * One line for the maintainer when what the endpoint answered contradicts the class the server file
+ * states (009). Never an observation; the class is corrected in the server file, by pull request.
+ * Where the file states none, or `unknown`, the site shows what the scan saw, so there is nothing
+ * to correct (022).
  */
 export function authNote(report: Report, server: Server): string | undefined {
   const suggestion = report.discovered?.authSuggestion;
-  if (!suggestion) return undefined;
-  const auth = authOf(server);
-  const says = `the endpoint's answer suggests ${AUTH_LABEL[suggestion].toLowerCase()}`;
-  if (auth.value === "unknown") {
-    return `auth class ${auth.derived ? "not stated" : "unknown"}; ${says}`;
-  }
-  if (auth.value !== suggestion) {
-    return `auth class ${AUTH_LABEL[auth.value].toLowerCase()} (${server.auth?.method}); ${says}`;
-  }
-  return undefined;
+  const stated = authOf(server).value;
+  if (!suggestion || stated === "unknown" || stated === suggestion) return undefined;
+  return `auth class ${AUTH_LABEL[stated].toLowerCase()} (${server.auth?.method}); the endpoint's answer suggests ${AUTH_LABEL[suggestion].toLowerCase()}`;
 }
 
 export interface RunResult {
   server: { id: string; name: string; url: string };
   report?: Report;
   appended: Observation[];
+  /** The surface record written, and the one it follows (022). */
+  surface?: { now: Surface; last?: Surface };
+  /** Why a surface record was not written although it was not as before. */
+  surfaceHeld?: string;
   /** Cells left to a newer human observation that disagrees with the scan. */
   held?: HeldCell[];
   /** The endpoint's answer against the server's auth class (009), when they disagree. */
@@ -159,17 +158,22 @@ function plural(n: number, word: string): string {
 /** The pull request description for one run. */
 export function summarise(results: RunResult[], startedAt: string, revisionId: string): string {
   const appended = results.reduce((n, r) => n + r.appended.length, 0);
+  const records = results.filter((r) => r.surface).length;
   const lines: string[] = [];
   lines.push(
     `Passive scan of ${plural(results.length, "listed server")} against MCP Authorization ${revisionId}, started ${startedAt}.`,
   );
   lines.push("");
   lines.push(
-    `${plural(appended, "observation")} appended by \`${OBSERVER}\`. Only public metadata was read, and nothing that a \`robots.txt\` rule naming the scanner disallows: the well-known documents, and the challenge the endpoint returns to an unauthenticated request without a JSON-RPC message (a GET, then an empty POST when the GET was routed elsewhere; status and headers only, no body read); every evidence field starts with the URL that decided the status. Cells that could not be judged are recorded as \`unknown\`, never as \`unsupported\`. A server that could not be reached was tried once more at the end of the run; its cells stay as last observed, and Notes names the host and the error. A note names a listed URL that looks stale, or an endpoint whose answer does not sit with the server's stated auth class; fix the server file, not the observations. A cell whose newest observation is a person's and disagrees with the scan is left as it is and named under Notes: the scanner writes again only when what it sees changes.`,
+    `${plural(appended, "observation")} and ${plural(records, "surface record")} appended by \`${OBSERVER}\`. Only public metadata was read, and nothing that a \`robots.txt\` rule naming the scanner disallows: the well-known documents, the Server Card and the AI catalogue on the server's own host, and the challenge the endpoint returns to an unauthenticated request without a JSON-RPC message (a GET, then an empty POST when the GET was routed elsewhere; status and headers only, no body read); every evidence field starts with the URL that decided the status. Cells that could not be judged are recorded as \`unknown\`, never as \`unsupported\`. A server that could not be reached was tried once more at the end of the run; its cells stay as last observed, and Notes names the host and the error. A note names a listed URL that looks stale, or an endpoint whose answer does not sit with the server's stated auth class; fix the server file, not the observations. A cell whose newest observation is a person's and disagrees with the scan is left as it is and named under Notes: the scanner writes again only when what it sees changes.`,
   );
   lines.push("");
-  lines.push("| Server | Scan summary | Appended | Could not judge | Notes |");
-  lines.push("|---|---|---|---|---|");
+  lines.push(
+    "A surface record holds what the server declares about itself, for facts that have no right answer: it is not a judgement. Record names what is new in it. A server that needs no sign-in, or an API key, gets a record and no observations.",
+  );
+  lines.push("");
+  lines.push("| Server | Scan summary | Appended | Could not judge | Record | Notes |");
+  lines.push("|---|---|---|---|---|---|");
   for (const r of results) {
     const unknown = r.report ? r.report.checks.filter((c) => c.status === "unknown").length : 0;
     const summaryText = r.report ? r.report.summary.label : "–";
@@ -179,6 +183,9 @@ export function summarise(results: RunResult[], startedAt: string, revisionId: s
     else if (r.report?.discovered?.endpointNote) notes.push(r.report.discovered.endpointNote);
     const unreached = r.report && unreachedNote(r.report, r.appended);
     if (unreached) notes.push(unreached);
+    if (r.surfaceHeld) notes.push(`surface record not renewed: ${r.surfaceHeld}`);
+    const issuers = r.report?.discovered?.protectedResource?.authorizationServers?.length ?? 0;
+    if (issuers > 1) notes.push(`names ${issuers} authorization servers; the first is judged`);
     if (r.authNote) notes.push(r.authNote);
     for (const h of r.held ?? []) {
       notes.push(
@@ -186,8 +193,9 @@ export function summarise(results: RunResult[], startedAt: string, revisionId: s
       );
     }
     const note = notes.join("; ");
+    const record = r.surface ? surfaceChanges(r.surface.last, r.surface.now) : "";
     lines.push(
-      `| ${r.server.name} (\`${r.server.id}\`) | ${summaryText} | ${r.appended.length}${changed ? `: ${changed}` : ""} | ${unknown} | ${note} |`,
+      `| ${r.server.name} (\`${r.server.id}\`) | ${summaryText} | ${r.appended.length}${changed ? `: ${changed}` : ""} | ${unknown} | ${record} | ${note} |`,
     );
   }
   lines.push("");

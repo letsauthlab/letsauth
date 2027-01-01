@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { currentRevision } from "@/lib/atlas";
 import { getDataset } from "@/lib/data";
 import { type CheckOutcome, PASSIVE_CHECKS, runChecks } from "@/scanner/checks";
-import { MAX_REQUESTS } from "@/scanner/discovery";
+import { MAX_REQUESTS, MAX_REQUESTS_PER_ISSUER } from "@/scanner/discovery";
 import { type Fixture, recordingFetcher } from "@/scanner/fetch";
 import { type Guard, guardUrl } from "@/scanner/guard";
 import { probe } from "@/scanner/probe";
@@ -42,8 +42,15 @@ async function statuses(name: string, guard?: Guard) {
   const p = await probe(f.target, { fetcher, guard });
   const out: Record<string, CheckOutcome> = {};
   for (const run of runChecks(p, features)) out[run.feature.id] = run.outcome;
-  expect(fetcher.requests.length).toBeLessThanOrEqual(MAX_REQUESTS);
-  return { probe: p, requests: afterRobots(fetcher.requests), out };
+  expect(fetcher.requests.length).toBeLessThanOrEqual(
+    MAX_REQUESTS + Math.max(0, p.issuers.length - 1) * MAX_REQUESTS_PER_ISSUER,
+  );
+  // the requests for the facts alone come last, and no check reads them (022)
+  const all = afterRobots(fetcher.requests);
+  const facts = p.factRequests.map((r) => r.url).filter((url) => !url.endsWith("/robots.txt"));
+  const split = all.length - facts.length;
+  expect(all.slice(split)).toEqual(facts);
+  return { probe: p, requests: all.slice(0, split), facts, out };
 }
 
 const ENDPOINT = "https://mcp.example.com/mcp";
@@ -52,6 +59,8 @@ const PRM_PATH = "https://mcp.example.com/.well-known/oauth-protected-resource/m
 const PRM_ROOT = "https://mcp.example.com/.well-known/oauth-protected-resource";
 const POINTER = "https://mcp.example.com/oauth/prm.json";
 const AS_RFC = "https://auth.example.com/.well-known/oauth-authorization-server";
+const CARD = `${ENDPOINT}/server-card`;
+const CATALOG = "https://mcp.example.com/.well-known/ai-catalog.json";
 const AS_OIDC = "https://auth.example.com/.well-known/openid-configuration";
 
 describe("the passive features of the current revision", () => {
@@ -84,15 +93,25 @@ describe("the passive features of the current revision", () => {
 });
 
 describe("decision table over recorded responses (FR-001, FR-003, SC-002)", () => {
-  it("complete: every check supported except DCR, with the second issuer not checked", async () => {
-    const { probe: p, requests, out } = await statuses("complete");
+  it("complete: every check supported except DCR, judged on the first issuer", async () => {
+    const { probe: p, requests, facts, out } = await statuses("complete");
     expect(requests).toEqual([PRM_PATH, ENDPOINT, AS_RFC]);
+    expect(facts).toEqual([
+      AS_RFC.replace("auth.", "auth2."),
+      AS_OIDC.replace("auth.", "auth2."),
+      CARD,
+      CATALOG,
+    ]);
     for (const [id, o] of Object.entries(out)) {
       expect(o.status, id).toBe(id === "mcp.as.dcr" ? "unsupported" : "supported");
       expect(o.evidence, id).toMatch(/^https:\/\//);
       expect(o.evidence, id).not.toMatch(/\d{4}-\d{2}-\d{2}T/);
     }
-    expect(p.othersNotChecked).toEqual(["https://auth2.example.com"]);
+    expect(p.issuers.map((i) => i.issuer)).toEqual([
+      "https://auth.example.com",
+      "https://auth2.example.com",
+    ]);
+    expect(p.othersNotChecked).toEqual([]);
     expect(out["mcp.prm.well-known"]?.evidence).toContain("path-aware");
     expect(out["mcp.prm.www-authenticate"]?.evidence).toBe(
       `${ENDPOINT} — HTTP 401; WWW-Authenticate resource_metadata: ${PRM_PATH}`,
@@ -391,8 +410,9 @@ describe("composable discovery strategies (010)", () => {
   });
 
   it("the ladder stops after a failure to connect: no POST after a timeout", async () => {
-    const { requests } = await statuses("challenge-timeout");
+    const { requests, facts } = await statuses("challenge-timeout");
     expect(requests.filter((u) => u.includes(ENDPOINT))).toEqual([ENDPOINT]);
+    expect(facts, "an endpoint that did not answer is not asked for more").toEqual([]);
   });
 
   it("stale-sse: an endpoint gone on both steps leaves the challenge unknown and notes the stale URL", async () => {

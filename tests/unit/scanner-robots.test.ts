@@ -359,7 +359,13 @@ describe("a scan follows robots.txt (spec 028)", () => {
 
   it("still follows the challenge when the well-known locations are disallowed", async () => {
     const r = await scanned("challenge-pointer", { [HOST]: rules("Disallow: /.well-known/") });
-    expect(r.asked).toEqual([TARGET, POINTER, `${AUTH}/.well-known/oauth-authorization-server`]);
+    // the Server Card's address is not under /.well-known/, the catalogue's is (022)
+    expect(r.asked).toEqual([
+      TARGET,
+      POINTER,
+      `${AUTH}/.well-known/oauth-authorization-server`,
+      `${TARGET}/server-card`,
+    ]);
     expect(cell(r, "mcp.prm").status).toBe("supported");
     expect(cell(r, "mcp.prm.well-known").status).toBe("unknown");
   });

@@ -37,7 +37,7 @@ function obs(
 }
 
 function withObservations(observations: Observation[]): Dataset {
-  return { ...base, observations, locations: undefined };
+  return { ...base, surfaces: [], observations, locations: undefined };
 }
 
 describe("passiveChecks", () => {

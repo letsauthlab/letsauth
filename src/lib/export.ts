@@ -44,6 +44,8 @@ export function buildExport(data: Dataset, generatedAt = new Date().toISOString(
     servers: matrix.rows,
     cells: [...matrix.cells.values()].map(flatCell),
     observations: data.observations.filter((o) => listed.has(o.server)).map(flatObservation),
+    facts: data.facts,
+    surfaces: data.surfaces.filter((s) => listed.has(s.server)),
   };
 }
 
@@ -78,5 +80,7 @@ export function buildServerExport(
     features: data.features.filter((f) => f.party !== "client"),
     cells: cells.map(flatCell),
     observations: data.observations.filter((o) => o.server === server.id).map(flatObservation),
+    facts: data.facts,
+    surfaces: data.surfaces.filter((s) => s.server === server.id),
   };
 }

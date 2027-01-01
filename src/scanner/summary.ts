@@ -48,7 +48,8 @@ export const SUMMARY_RULE: readonly string[] = [
   "Unknown means the scanner could not establish the check. It is counted as unknown, never as unsupported.",
   "Some MUST requirements can be met in either of two ways. Protected resource metadata may be served at a well-known location or announced in the WWW-Authenticate challenge the endpoint returns to an unauthenticated request; the scanner reads both. When one way is supported, the other counts as supported too. When one way is unknown, a failing other way counts as unknown.",
   "Deprecated requirements are listed and counted under their own level.",
-  "Servers whose auth class is API key or no authentication are not scanned: there is no OAuth authorization to check. The class is an evidenced statement on the server, not the directory's claim.",
+  "Servers whose auth class is API key or no authentication have no counts: there is no OAuth authorization to check. The class is an evidenced statement on the server or, where nobody has made one, what the scan saw; never the directory's claim.",
+  "What a server declares beyond the requirements is a fact. It has no status and is not counted.",
 ];
 
 /**
@@ -143,8 +144,8 @@ export const NOT_SCANNED: Summary = {
 };
 
 /**
- * The summary shown for a server whose auth class says it uses no OAuth (009); such servers are
- * not scanned. `how` is the class as the server file states it, for the note.
+ * The summary shown for a server whose auth class says it uses no OAuth (009); a scan records what
+ * such a server declares and judges nothing (022). `how` is the class, for the note.
  */
 export function noOAuth(how: "api-key" | "none"): Summary {
   return {

@@ -5,7 +5,15 @@ import { z } from "zod";
 import { currentRevision, matrixFor } from "@/lib/atlas";
 import { getDataset } from "@/lib/data";
 import { buildExport, buildServerExport } from "@/lib/export";
-import { featureSchema, observationSchema, serverSchema, specSchema } from "@/schema";
+import {
+  factSchema,
+  featureSchema,
+  observationSchema,
+  type Surface,
+  serverSchema,
+  specSchema,
+  surfaceSchema,
+} from "@/schema";
 
 const exportSchema = z.object({
   version: z.literal(1),
@@ -29,6 +37,8 @@ const exportSchema = z.object({
     }),
   ),
   observations: z.array(observationSchema.extend({ revision: z.string() })),
+  facts: z.array(factSchema),
+  surfaces: z.array(surfaceSchema),
 });
 
 const data = getDataset();
@@ -69,6 +79,46 @@ describe("data.json export (FR-013)", () => {
     expect(exportSchema.safeParse(file).success).toBe(true);
     expect(file.cells).toEqual(out.cells);
     expect(file.servers.length).toBe(out.servers.length);
+  });
+});
+
+describe("what servers declare, in the exports (spec 022)", () => {
+  const [listed, gone] = data.servers.filter((s) => !s.withdrawn);
+  if (!listed || !gone) throw new Error("two servers needed");
+  const record = (server: { id: string; url: string }): Surface => ({
+    server: server.id,
+    view: "anonymous",
+    endpoint: server.url,
+    method: "passive-scan",
+    observedAt: "2027-01-04T02:20:00Z",
+    observedBy: "scanner@0.5.0",
+    auth: { class: "unknown", evidence: `${server.url} — HTTP 404; nothing found` },
+    documents: [
+      {
+        kind: "protected-resource",
+        url: new URL("/.well-known/oauth-protected-resource", server.url).href,
+        answer: "HTTP 404",
+      },
+    ],
+  });
+  const withRecords = {
+    ...data,
+    servers: data.servers.map((s) =>
+      s.id === gone.id ? { ...s, withdrawn: { at: "2027-01-05", reason: "asked to leave" } } : s,
+    ),
+    surfaces: [record(listed), record(gone)],
+  };
+
+  it("carries the facts and the records of listed servers", () => {
+    const out = buildExport(withRecords, "2027-01-04T03:00:00Z");
+    expect(exportSchema.shape.surfaces.parse(out.surfaces)).toEqual([record(listed)]);
+    expect(out.facts).toEqual(data.facts);
+  });
+
+  it("restricts the records to the server of a per-server file", () => {
+    const out = buildServerExport(withRecords, listed.id, "2027-01-04T03:00:00Z");
+    expect(out.surfaces).toEqual([record(listed)]);
+    expect(out.facts).toEqual(data.facts);
   });
 });
 

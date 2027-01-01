@@ -13,7 +13,7 @@
 import { join, resolve } from "node:path";
 import { currentRevision } from "../src/lib/atlas";
 import { crossCheck, loadDataset } from "../src/lib/data";
-import { appendObservations } from "../src/scanner/observations";
+import { appendEntries } from "../src/scanner/observations";
 import { stamp } from "../src/scanner/report";
 import { type Observation, observationSchema, observationStatus } from "../src/schema";
 
@@ -99,7 +99,7 @@ function main(): number {
   }
 
   const file = join(root, "observations", `${server.id}.yaml`);
-  appendObservations(file, [entry]);
+  appendEntries(file, [entry]);
   console.log(`appended to data/observations/${server.id}.yaml:`);
   console.log(
     `  ${entry.feature} ${entry.status} (${entry.method}, ${entry.observedBy}, ${entry.observedAt})`,

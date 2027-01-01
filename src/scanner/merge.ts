@@ -1,6 +1,6 @@
 /**
  * Merging the scanner's own pull requests (spec 027). A pull request merges when it is what the
- * scanner opened (its own author, only additions to observation files), CI passed and a review
+ * scanner opened (its own author, only additions to the files a scan writes), CI passed and a review
  * approved exactly the commit that is merged: constitution IV, "reviewed pull requests with
  * passing CI". On a public repository anyone can submit an approving review, so only the review
  * workflow's and a maintainer's approval count. Any other answer leaves it open with a reason:
@@ -14,14 +14,18 @@
  * Reading workflow runs needs no permission on a public repository; merging needs the App's
  * existing *Contents: write*.
  */
+
 import { describeError, expectOk, type FetchLike, headers, type PendingPull } from "./nightly";
+import { SCAN_FOLDERS } from "./pending";
 
 export const CI_WORKFLOW = ".github/workflows/ci.yml";
 export const REVIEW_WORKFLOW = ".github/workflows/scanner-review.lock.yml";
 /** Who the agentic review submits as: the `GITHUB_TOKEN` of a workflow in this repository. */
 const REVIEWER = "github-actions[bot]";
 const MAINTAINERS = ["OWNER", "MEMBER", "COLLABORATOR"];
-const OBSERVATION_FILE = /^data\/observations\/[a-z0-9-]+\.yaml$/;
+const SCAN_FILE = new RegExp(`^(${SCAN_FOLDERS.join("|")})/[a-z0-9-]+\\.yaml$`);
+/** GitHub lists at most 3000 files of a pull request, 100 to a page. */
+const MAX_FILE_PAGES = 30;
 
 export interface GitHub {
   /** `owner/name` */
@@ -111,15 +115,24 @@ export async function verdict(gh: GitHub, number: number, author: string): Promi
   if (pull.user?.login !== author)
     return say("held", `it was opened by ${pull.user?.login ?? "nobody"}, not by ${author}`);
 
-  const files = await get<FileJson[]>(gh, `/pulls/${number}/files?per_page=100`, "listing files");
+  // one page is not enough: a run can add a file for each server in two folders
+  const files: FileJson[] = [];
+  const pages = Math.min(Math.ceil(pull.changed_files / 100), MAX_FILE_PAGES);
+  for (let page = 1; page <= pages; page++)
+    files.push(
+      ...(await get<FileJson[]>(
+        gh,
+        `/pulls/${number}/files?per_page=100&page=${page}`,
+        "listing files",
+      )),
+    );
   const foreign = files.find(
     (f) =>
-      !OBSERVATION_FILE.test(f.filename) ||
-      f.deletions > 0 ||
-      !["added", "modified"].includes(f.status),
+      !SCAN_FILE.test(f.filename) || f.deletions > 0 || !["added", "modified"].includes(f.status),
   );
-  if (foreign) return say("held", `it does more than append observations (${foreign.filename})`);
-  if (files.length < pull.changed_files) return say("held", "it changes too many files to check");
+  if (foreign) return say("held", `it does more than append scan results (${foreign.filename})`);
+  if (files.length !== pull.changed_files) return say("held", "its files could not all be checked");
+  if (files.length === 0) return say("held", "it changes nothing");
 
   // the latest review of each reviewer counts; a dismissed one no longer does. Anyone's objection
   // stops the merge, but only a trusted approval allows it
