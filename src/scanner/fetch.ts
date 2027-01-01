@@ -14,7 +14,8 @@ import { USER_AGENT } from "./version";
  * cap, redirects followed only to the same host over HTTPS. `Fetcher` is injected so the whole
  * pipeline runs over recorded responses in tests, which must not touch the network.
  *
- * Three modes read a server. "json" (the default) reads a metadata document. "challenge" (008) is a request to
+ * "json" (the default) reads a metadata document; "server-card" and "ai-catalog" (022) do the same
+ * and ask for the media type those documents have. "challenge" (008) is a request to
  * the MCP endpoint itself: the same GET with the Accept header a client sends, no credentials,
  * no body; only the status and the WWW-Authenticate header are read, and the response body is
  * cancelled before a byte of it is consumed. "challenge-post" (010) is the same request as a
@@ -22,7 +23,7 @@ import { USER_AGENT } from "./version";
  * server has nothing to act on, but a streamable HTTP server that answers GET with 405 (as the
  * transport allows) authenticates it like a client's first call.
  *
- * A fourth, "robots" (028), reads a host's robots.txt as text: cut at 512 KiB, and with up to five
+ * "robots" (028) reads a host's robots.txt as text: cut at 512 KiB, and with up to five
  * redirects that may leave the host, as RFC 9309 asks. The transport checks the address of each.
  */
 
@@ -55,7 +56,7 @@ export const isTransient = (r: { error?: FetchError } | undefined): boolean =>
   r?.error !== undefined && TRANSIENT.has(r.error);
 
 /**
- * json mode — found: 2xx and a JSON object. absent: a definite answer without one (4xx, or 2xx
+ * json mode, server-card and ai-catalog — found: 2xx and a JSON object. absent: a definite answer without one (4xx, or 2xx
  * that is not JSON). error: no answer to judge by.
  * challenge mode — found: a 401 (a challenge to read, header present or not). absent: any other
  * definite status. error: no answer to judge by.
@@ -63,7 +64,13 @@ export const isTransient = (r: { error?: FetchError } | undefined): boolean =>
  */
 export type FetchKind = "found" | "absent" | "error";
 
-export type FetchMode = "json" | "challenge" | "challenge-post" | "robots";
+export type FetchMode =
+  | "json"
+  | "server-card"
+  | "ai-catalog"
+  | "challenge"
+  | "challenge-post"
+  | "robots";
 
 export type FetchMethod = "GET" | "POST";
 
@@ -77,6 +84,8 @@ export const CHALLENGE_ACCEPT = "application/json, text/event-stream";
 
 const ACCEPT: Record<FetchMode, string> = {
   json: "application/json",
+  "server-card": "application/mcp-server-card+json, application/json;q=0.9",
+  "ai-catalog": "application/ai-catalog+json, application/json;q=0.9",
   challenge: CHALLENGE_ACCEPT,
   "challenge-post": CHALLENGE_ACCEPT,
   // a server that is strict about Accept must not turn its rules into a 406

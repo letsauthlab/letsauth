@@ -1,6 +1,7 @@
 import { CATEGORY_ORDER, currentRevision, featureInRevision, getSpec } from "../lib/atlas";
 import type { Dataset } from "../lib/data";
 import type {
+  AuthClass,
   Feature,
   FeatureLevel,
   FeatureParty,
@@ -15,7 +16,8 @@ import {
   probe,
   type RequestRecord,
 } from "./probe";
-import { type Summary, summarize } from "./summary";
+import { noOAuth, type Summary, summarize } from "./summary";
+import { authSeen, type SurfaceScan, surfaceOf } from "./surface";
 import { OBSERVER, SCANNER_ID } from "./version";
 
 /** Bumps on a breaking change of the report shape (contracts/report.md). */
@@ -63,8 +65,8 @@ export interface Discovered {
   /**
    * What the endpoint's answer suggests about the server's auth class (009): `oauth` when a 401
    * challenge or a protected resource metadata document was found, `none` when a step of the
-   * ladder was accepted with 200, null when the answer settles nothing. A hint for the
-   * maintainer, compared with the server file in the run summary; never written anywhere.
+   * ladder was answered like a client without credentials, null when the answer settles nothing.
+   * Compared with the server file in the run summary; the surface record keeps it (022).
    */
   authSuggestion: AuthSuggestion | null;
   authorizationServer: {
@@ -94,23 +96,18 @@ export interface Report {
   summary: Summary;
   /** The checks as data-model observations; empty when the target is not a listed server. */
   observations: Observation[];
+  /** What the server declared (022): the scan's record, or the newest one on a recorded report. */
+  surface: SurfaceScan | null;
 }
 
 const PARTY_ORDER: FeatureParty[] = ["mcp-server", "authorization-server"];
 
 export type AuthSuggestion = "oauth" | "none";
 
-/**
- * The auth class the probe's answers point at (009). A 401 challenge with a `resource_metadata`
- * pointer, or a protected resource metadata document by either route, is OAuth as the MCP
- * specification profiles it. A 200 to an unauthenticated step means the endpoint accepted the
- * request without any credential. A bare 401 settles nothing: a bearer challenge may guard an
- * API key as well as an OAuth token.
- */
+/** The auth class the probe's answers point at (009), when they point at one (`authSeen`). */
 export function suggestAuth(p: Probe): AuthSuggestion | undefined {
-  if (p.prm || p.challenge?.resourceMetadata) return "oauth";
-  if (p.endpointRequests.some((r) => r.status === 200 && !r.error)) return "none";
-  return undefined;
+  const seen = authSeen(p).class;
+  return seen === "oauth" || seen === "none" ? seen : undefined;
 }
 
 /** The features the scanner judges in a revision: passive, server party, defined in it; report order. */
@@ -136,6 +133,12 @@ export interface ScanTarget {
   url: string;
   /** Set when the target is a listed server: observations are then produced. */
   serverId?: string;
+  /**
+   * The auth class the server file states (009). Without OAuth there is nothing to judge: no check
+   * is run and no observation produced, only the surface record (022). Where the file states none,
+   * what the scan saw decides, so an open server is not judged for the OAuth it does not use.
+   */
+  auth?: AuthClass;
 }
 
 export interface ScanOptions extends ProbeOptions {
@@ -196,8 +199,12 @@ export async function scan(
   const revision = spec.revisions.find((r) => r.id === revisionId);
   if (!revision) throw new Error(`revision "${revisionId}" of "${spec.id}" not found`);
   const now = options.now ?? stamp();
-  const features = passiveFeatures(data, revisionId);
   const p = await probe(target.url, options);
+  const surface = surfaceOf(p, { server: target.serverId, now });
+  const seen = surface.unreached.includes("auth") ? "unknown" : surface.record.auth.class;
+  const auth = target.auth === undefined || target.auth === "unknown" ? seen : target.auth;
+  const without = target.serverId && (auth === "none" || auth === "api-key") ? auth : undefined;
+  const features = without ? [] : passiveFeatures(data, revisionId);
   const runs = runChecks(p, features);
   const checks: CheckResult[] = runs.map(({ feature, outcome }) => {
     const entry = featureInRevision(feature, revisionId);
@@ -238,10 +245,11 @@ export async function scan(
     target: { url: target.url, server: target.serverId ?? null },
     revision: { spec: spec.id, revision: revisionId },
     method: "passive-scan",
-    requests: p.requests,
+    requests: [...p.requests, ...p.factRequests],
     discovered: discoveredOf(p),
     checks,
-    summary: summarize(checks),
+    summary: without ? noOAuth(without) : summarize(checks),
     observations,
+    surface,
   };
 }

@@ -51,7 +51,7 @@ specifications do not make.
    requirement cells still judge the first. No listed server names more than one today, so a rule for
    judging several would have nothing to be tested on; the run summary says when one appears.
 6. **Every listed server is scanned**, also one that needs no sign-in or an API key. Only facts are
-   recorded for those. Their requirement cells stay not applicable.
+   recorded for those. Their requirement cells stay as they are.
 7. **The scan says how the server signs clients in**, when it can tell:
 
    | What the scan saw | Class |
@@ -61,13 +61,17 @@ specifications do not make.
    | anything else | unknown, with what was seen |
 
    A person's statement in the server file stands. Where there is none, or it says unknown, the site
-   shows what the scan saw, marked as such. A new server can therefore be listed without it. The run
-   summary still names a statement that the scan contradicts. An API key cannot be told from a bare
+   shows what the scan saw, marked as such, and a server that turns out to need no sign-in is not
+   judged for the OAuth it does not use. A new server can therefore be listed without a statement. The
+   run summary names a statement that the scan contradicts, and nothing else. An API key cannot be told from a bare
    401, so that class is only ever written by a person.
 8. **A record is written only when something changed**, compared with the scanner's last one.
-   - A failure on the way (spec 027) is not a change. When the endpoint or a metadata document could
-     not be reached, nothing is recorded, and the next run asks again.
-   - The Server Card and the catalogue are optional: a failure there counts as "as before".
+   - The first record of a server is always written, like its first observations.
+   - A failure on the way (spec 027) is not a change. What could not be reached counts as before. When
+     a document that was known before could not be reached, nothing is written, so it is not lost, and
+     the run summary says so.
+   - Metadata that could not be reached is asked for once more at the end of the run, like today. A
+     Server Card or a catalogue is not: a server may do without them.
    - Lists are stored sorted, because their order has no meaning.
 9. **Records are append-only** and merge the way observations do (spec 027).
 

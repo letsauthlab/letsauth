@@ -1,5 +1,5 @@
 import { type Challenge, parseChallenge } from "./challenge";
-import { ENDPOINT_LADDER, endpointNote } from "./discovery";
+import { ENDPOINT_LADDER, endpointNote, MAX_ISSUERS } from "./discovery";
 import {
   type FetchError,
   type Fetcher,
@@ -11,14 +11,15 @@ import {
 } from "./fetch";
 import type { Guard } from "./guard";
 import { type Robots, readRobots } from "./robots";
-import { wellKnownAsUrls, wellKnownPrmUrls } from "./urls";
+import { aiCatalogUrl, serverCardUrl, wellKnownAsUrls, wellKnownPrmUrls } from "./urls";
 
 /**
  * Reads the public metadata of one MCP server: the protected resource metadata at its two
  * well-known locations; the challenge the endpoint returns to an unauthenticated request (008),
  * asked in the ladder `discovery.ts` declares (010); when no well-known document exists, the
  * document the challenge points at; then the first authorization server's metadata at its three
- * locations. Records every request. Judges nothing; the checks do that.
+ * locations. The checks judge those. Then, for the facts alone (022), the metadata of further
+ * authorization servers, the Server Card and the catalogue. Records every request, judges nothing.
  *
  * Every request goes through `ask`, which reads the host's robots.txt first and sends nothing the
  * file disallows (028).
@@ -77,9 +78,20 @@ export interface ChallengeInfo extends Challenge {
   header?: string;
 }
 
+/** A document the facts are read from: the request that decided, and the document when it is one. */
+export interface DocumentRead {
+  last: RequestRecord;
+  doc?: Record<string, unknown>;
+}
+
 export interface Probe {
   target: string;
   requests: RequestRecord[];
+  /**
+   * The requests whose answers only the facts use (022). They are kept apart so that no check can
+   * take one for its own: the catalogue is often on the host the checks look at.
+   */
+  factRequests: RequestRecord[];
   /** The PRM judged: the well-known document when found, else the one the challenge points at. */
   prm?: PrmInfo;
   /** Rejected metadata retained as evidence, never used to discover an issuer. */
@@ -108,8 +120,13 @@ export interface Probe {
   as?: AsInfo;
   asOutcome: Outcome | "no-issuer";
   asLast?: RequestRecord;
-  /** Further issuers the PRM named; not checked by this scanner version. */
+  /** Every authorization server read, in the order the PRM names them; the first is the judged one. */
+  issuers: (AsCacheEntry & { issuer: string })[];
+  /** Issuers the PRM named beyond `MAX_ISSUERS`; not read. */
   othersNotChecked: string[];
+  /** Absent when it was not looked for: an SSE server, or an endpoint that could not be reached. */
+  serverCard?: DocumentRead;
+  aiCatalog?: DocumentRead;
 }
 
 /** One authorization server's metadata is fetched once per run even when many servers share it. */
@@ -127,6 +144,8 @@ export interface ProbeOptions {
   asCache?: Map<string, AsCacheEntry>;
   /** The robots.txt of each host, by origin: read once per round however many servers share it. */
   robotsCache?: Map<string, Robots>;
+  /** False for an SSE server: the Server Card's address is defined for streamable HTTP only. */
+  serverCard?: boolean;
 }
 
 /** One probe's way to the network. */
@@ -333,6 +352,36 @@ export function validateResource(
     : `resource: ${doc.resource}; expected exactly ${expected}`;
 }
 
+/** SEP-2127: a card has a reverse-DNS name and a version. A catch-all page that is JSON has neither. */
+const notACard = (doc: Record<string, unknown>): string | undefined =>
+  typeof doc.name === "string" &&
+  /^[\w.-]+\/[\w.-]+$/.test(doc.name) &&
+  typeof doc.version === "string"
+    ? undefined
+    : "not a Server Card: name or version missing";
+
+const notACatalog = (doc: Record<string, unknown>): string | undefined =>
+  typeof doc.specVersion === "string" && Array.isArray(doc.entries)
+    ? undefined
+    : "not an AI catalogue: specVersion or entries missing";
+
+/** One optional document at one address (022). */
+async function readDocument(
+  url: string,
+  mode: "server-card" | "ai-catalog",
+  session: Session,
+  requests: RequestRecord[],
+  validate: (doc: Record<string, unknown>) => string | undefined,
+): Promise<DocumentRead> {
+  const { result, rec: last } = await ask(url, mode, session, requests);
+  if (!result.json) return { last };
+  const issue = validate(result.json);
+  if (!issue) return { last, doc: result.json };
+  last.ok = false;
+  last.detail = issue;
+  return { last };
+}
+
 export async function probe(target: string, options: ProbeOptions): Promise<Probe> {
   const requests: RequestRecord[] = [];
   const session: Session = {
@@ -343,11 +392,13 @@ export async function probe(target: string, options: ProbeOptions): Promise<Prob
   const out: Probe = {
     target,
     requests,
+    factRequests: [],
     prmOutcome: "absent",
     wellKnownOutcome: "absent",
     challengeOutcome: "absent",
     endpointRequests: [],
     asOutcome: "no-issuer",
+    issuers: [],
     othersNotChecked: [],
   };
 
@@ -444,16 +495,42 @@ export async function probe(target: string, options: ProbeOptions): Promise<Prob
   }
 
   // 4. the first authorization server the PRM names
-  const issuers = out.prm?.authorizationServers ?? [];
-  const [first, ...others] = issuers;
+  const [first, ...others] = new Set(out.prm?.authorizationServers ?? []);
   if (first) {
     out.issuer = first;
-    out.othersNotChecked = others;
     const entry = await probeAs(first, session);
     requests.push(...entry.requests);
+    out.issuers.push({ issuer: first, ...entry });
     out.asOutcome = entry.outcome;
     out.asLast = entry.last;
     if (entry.as) out.as = entry.as;
+  }
+
+  // 5. for the facts alone (022): the other authorization servers, the Server Card, the catalogue
+  const { factRequests } = out;
+  for (const issuer of others.slice(0, MAX_ISSUERS - 1)) {
+    const entry = await probeAs(issuer, session);
+    factRequests.push(...entry.requests);
+    out.issuers.push({ issuer, ...entry });
+  }
+  out.othersNotChecked = others.slice(MAX_ISSUERS - 1);
+  // an endpoint that did not answer a moment ago is not asked for two documents more
+  if (!isTransient(out.challengeLast)) {
+    if (options.serverCard !== false)
+      out.serverCard = await readDocument(
+        serverCardUrl(target),
+        "server-card",
+        session,
+        factRequests,
+        notACard,
+      );
+    out.aiCatalog = await readDocument(
+      aiCatalogUrl(target),
+      "ai-catalog",
+      session,
+      factRequests,
+      notACatalog,
+    );
   }
   return out;
 }

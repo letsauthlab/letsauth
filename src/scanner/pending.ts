@@ -1,6 +1,6 @@
 /**
  * Pending scanner evidence (spec 018, 027). A scanner pull request that has not merged yet holds
- * observations `main` does not show. Before a scan the scheduled run lays them over its clone of
+ * observations and surface records `main` does not show. Before a scan the scheduled run lays them over its clone of
  * `main`, so the append rule compares with them too. The entries of a pull request that could not
  * merge stay in and move into the run's own pull request; those of one that waits for a person
  * are taken back out after the scan, so nothing is repeated.
@@ -9,6 +9,9 @@
  * scripts/scan-nightly.ts and `listPendingScannerPulls` (nightly.ts).
  */
 import { parse, stringify } from "yaml";
+
+/** What a scan writes: one append-only list per server in each (`data/surfaces/` since 022). */
+export const SCAN_FOLDERS = ["data/observations", "data/surfaces"] as const;
 
 /** The same entry, whatever order its keys were written in. */
 function canonical(value: unknown): string {
@@ -26,7 +29,7 @@ function entriesOf(text: string): unknown[] {
   if (text.trim() === "") return [];
   const parsed = parse(text) as unknown;
   if (parsed === null || parsed === undefined) return [];
-  if (!Array.isArray(parsed)) throw new Error("an observations file is not a YAML list");
+  if (!Array.isArray(parsed)) throw new Error("a scan file is not a YAML list");
   return parsed;
 }
 
@@ -47,7 +50,7 @@ export function pendingEntries(baseText: string, branchText: string): unknown[] 
   return out;
 }
 
-/** `text` with `entries` appended in the scanner's own YAML form (`appendObservations`). */
+/** `text` with `entries` appended in the scanner's own YAML form (`appendEntries`). */
 export function withEntries(text: string, entries: unknown[]): string {
   if (entries.length === 0) return text;
   const prefix = text === "" || text.endsWith("\n") ? text : `${text}\n`;
@@ -60,7 +63,7 @@ export function withEntries(text: string, entries: unknown[]): string {
  */
 export function appendedText(before: string, after: string): string {
   if (!after.startsWith(before)) {
-    throw new Error("the scan changed an existing observation instead of appending");
+    throw new Error("the scan changed an existing entry instead of appending");
   }
   return after.slice(before.length);
 }

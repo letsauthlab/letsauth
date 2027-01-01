@@ -3,9 +3,9 @@
  *
  *   pnpm scan <url>                       report for any MCP server URL, nothing written
  *   pnpm scan <server-id>                 report for a listed server
- *   pnpm scan --all                       every listed server with an HTTP transport whose auth
- *                                         class is OAuth or unknown (009)
- *   --write                               append the observations the scheduled run would
+ *   pnpm scan --all                       every listed server with an HTTP transport
+ *   --write                               append what the scheduled run would: observations, and a
+ *                                         surface record (022) when something in it is new
  *   --summary <file>                      write the run summary (Markdown) to a file
  *   --json                                print the report(s) as JSON instead of text
  *   --timeout <ms>                        per-request timeout (default 10000)
@@ -18,12 +18,12 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { currentRevision } from "../src/lib/atlas";
-import { hasNoOAuth } from "../src/lib/classes";
 import { DATA_ROOT, type Dataset, getDataset } from "../src/lib/data";
+import { newestSurface } from "../src/lib/surfaces";
 import { nodeFetcher } from "../src/scanner/fetch";
 import { guardUrl } from "../src/scanner/guard";
 import {
-  appendObservations,
+  appendEntries,
   authNote,
   heldCells,
   type RunResult,
@@ -33,6 +33,7 @@ import {
 } from "../src/scanner/observations";
 import { type Report, scan, stamp } from "../src/scanner/report";
 import { scanTargets } from "../src/scanner/run";
+import { decideSurface, documentKey, surfaceChanges } from "../src/scanner/surface";
 import { SCANNER_ID } from "../src/scanner/version";
 import type { Server } from "../src/schema";
 
@@ -89,6 +90,17 @@ function printReport(report: Report): void {
     out.push(`${STATUS_WORD[c.status] ?? c.status}  ${c.level.padEnd(6)} ${c.feature}`);
     out.push(`             ${c.evidence}`);
   }
+  if (report.surface) {
+    const { auth, documents } = report.surface.record;
+    if (report.checks.length > 0) out.push("");
+    out.push(`declares:    sign-in ${auth.class} (${auth.evidence})`);
+    for (const d of documents) {
+      out.push(`  ${documentKey(d as Parameters<typeof documentKey>[0])}: ${d.answer} at ${d.url}`);
+      for (const [field, value] of Object.entries(d.declares ?? {}))
+        out.push(`    ${field}: ${Array.isArray(value) ? value.join(", ") : value}`);
+      if (d.malformed) out.push(`    not in the standard's form: ${d.malformed.join(", ")}`);
+    }
+  }
   out.push("");
   out.push("requests:");
   for (const r of report.requests) {
@@ -110,19 +122,12 @@ async function main(): Promise<number> {
   if (args.all) {
     for (const s of data.servers) {
       if (s.withdrawn || s.transport === "stdio-only") continue;
-      // API-key and unauthenticated servers have no OAuth to judge; a scan would only record
-      // 404s as failures. An unknown class is scanned so the summary can say what the endpoint
-      // suggests (009).
-      if (hasNoOAuth(s)) continue;
       targets.push({ id: s.id, name: s.name, url: s.url, server: s });
     }
   }
   for (const t of args.targets) {
     const server = data.servers.find((s) => s.id === t);
-    if (server && hasNoOAuth(server)) {
-      // still report on the URL, but write nothing over the listing's not-applicable cells
-      targets.push({ name: server.name, url: server.url, server });
-    } else if (server) targets.push({ id: server.id, name: server.name, url: server.url, server });
+    if (server) targets.push({ id: server.id, name: server.name, url: server.url, server });
     else targets.push({ name: t, url: t });
   }
 
@@ -147,8 +152,17 @@ async function main(): Promise<number> {
     if (target.id) {
       result.appended = toAppend(report, data);
       result.held = heldCells(report, data);
-      if (args.write && result.appended.length > 0) {
-        appendObservations(join(DATA_ROOT, "observations", `${target.id}.yaml`), result.appended);
+      if (report.surface) {
+        const { append, held } = decideSurface(report.surface, data);
+        if (append) result.surface = { now: append, last: newestSurface(data, target.id) };
+        if (held) result.surfaceHeld = held;
+      }
+      if (args.write) {
+        appendEntries(join(DATA_ROOT, "observations", `${target.id}.yaml`), result.appended);
+        appendEntries(
+          join(DATA_ROOT, "surfaces", `${target.id}.yaml`),
+          result.surface ? [result.surface.now] : [],
+        );
       }
     }
     if (args.json) return;
@@ -157,6 +171,11 @@ async function main(): Promise<number> {
       console.log(
         `${args.write ? "appended" : "would append"} ${result.appended.length} observation(s) to data/observations/${target.id}.yaml`,
       );
+      if (result.surface)
+        console.log(
+          `${args.write ? "appended" : "would append"} a surface record to data/surfaces/${target.id}.yaml: ${surfaceChanges(result.surface.last, result.surface.now)}`,
+        );
+      if (result.surfaceHeld) console.log(`surface record not renewed: ${result.surfaceHeld}`);
       const unreached = unreachedNote(report, result.appended);
       if (unreached) console.log(unreached);
       if (result.authNote) console.log(result.authNote);
@@ -173,10 +192,13 @@ async function main(): Promise<number> {
     scan: async (target, caches) => {
       const guarded = await guardUrl(target.url);
       if (!guarded.ok) throw new Error(`refused: ${guarded.reason}`);
-      return scan({ url: guarded.url, serverId: target.id }, data, {
+      const auth = target.server?.auth?.class;
+      return scan({ url: guarded.url, serverId: target.id, auth }, data, {
         fetcher,
         guard: guardUrl,
         now,
+        // the address is defined for streamable HTTP; an address given by hand is taken for that
+        serverCard: target.server?.transport !== "sse",
         ...caches,
       });
     },
@@ -199,9 +221,10 @@ async function main(): Promise<number> {
     if (!args.json) console.log(`summary written to ${args.summary}`);
   }
   const appended = results.reduce((n, r) => n + r.appended.length, 0);
+  const records = results.filter((r) => r.surface).length;
   if (!args.json)
     console.log(
-      `${SCANNER_ID}: ${results.length} target(s), ${appended} observation(s) ${args.write ? "appended" : "to append"}`,
+      `${SCANNER_ID}: ${results.length} target(s), ${appended} observation(s) and ${records} surface record(s) ${args.write ? "appended" : "to append"}`,
     );
   return failed ? 1 : 0;
 }

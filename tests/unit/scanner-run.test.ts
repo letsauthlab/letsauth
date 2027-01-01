@@ -103,10 +103,12 @@ describe("a server that cannot be reached (spec 027)", () => {
 
   it("names the host, the error and how many cells stay", async () => {
     const r = await report(asOnly);
-    const [host] = unreachedHosts(r);
-    expect(host).toMatch(/ \(ECONNRESET\)$/);
+    const hosts = unreachedHosts(r);
+    for (const host of hosts) expect(host).toMatch(/ \(ECONNRESET\)$/);
     const n = r.checks.filter((c) => c.unreached).length;
-    expect(unreachedNote(r, [])).toBe(`could not reach ${host}; ${n} cells left as last observed`);
+    expect(unreachedNote(r, [])).toBe(
+      `could not reach ${hosts.join(", ")}; ${n} cells left as last observed`,
+    );
     expect(unreachedNote(await report(), [])).toBeUndefined();
     expect(r.revision.revision).toBe(revision);
   });

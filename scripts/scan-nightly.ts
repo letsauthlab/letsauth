@@ -29,9 +29,17 @@
  * this process writes to stdout and stderr passes through `redact`.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { installationToken } from "../src/scanner/github-app";
 import { closePull, type GitHub, mergeWhenReady, settle } from "../src/scanner/merge";
 import {
@@ -46,7 +54,13 @@ import {
   runStamp,
   upsertPullRequest,
 } from "../src/scanner/nightly";
-import { appendedText, onto, pendingEntries, withEntries } from "../src/scanner/pending";
+import {
+  appendedText,
+  onto,
+  pendingEntries,
+  SCAN_FOLDERS,
+  withEntries,
+} from "../src/scanner/pending";
 
 const SECRET_VARS = ["SCANNER_TOKEN", "SCANNER_APP_PRIVATE_KEY"] as const;
 
@@ -173,16 +187,17 @@ function run(cmd: string, args: string[], options: RunOptions = {}): string {
 }
 
 const inRepo: RunOptions = { cwd: workdir };
-const OBSERVATIONS = "data/observations";
 
-/** Every observations file in the clone, by its path relative to the clone. */
-function observationFiles(): Map<string, string> {
-  const dir = join(workdir, OBSERVATIONS);
+/** Every file a scan may append to in the clone, by its path relative to the clone. */
+function scanFiles(): Map<string, string> {
   const out = new Map<string, string>();
-  if (!existsSync(dir)) return out;
-  for (const name of readdirSync(dir).sort()) {
-    if (name.endsWith(".yaml"))
-      out.set(`${OBSERVATIONS}/${name}`, readFileSync(join(dir, name), "utf8"));
+  for (const folder of SCAN_FOLDERS) {
+    const dir = join(workdir, folder);
+    if (!existsSync(dir)) continue;
+    for (const name of readdirSync(dir).sort()) {
+      if (name.endsWith(".yaml"))
+        out.set(`${folder}/${name}`, readFileSync(join(dir, name), "utf8"));
+    }
   }
   return out;
 }
@@ -193,10 +208,11 @@ function observationFiles(): Map<string, string> {
  * files as they read after the overlay.
  */
 function overlayPending(pending: readonly PendingPull[]): Map<string, string> {
-  const files = observationFiles();
+  const files = scanFiles();
   for (const pull of pending) {
     run("git", ["fetch", "--quiet", "--depth", "1", "origin", `refs/heads/${pull.head}`], inRepo);
-    const listed = run("git", ["ls-tree", "--name-only", "FETCH_HEAD", `${OBSERVATIONS}/`], {
+    const folders = SCAN_FOLDERS.map((folder) => `${folder}/`);
+    const listed = run("git", ["ls-tree", "--name-only", "FETCH_HEAD", ...folders], {
       ...inRepo,
       quiet: true,
     });
@@ -208,10 +224,11 @@ function overlayPending(pending: readonly PendingPull[]): Map<string, string> {
       if (entries.length === 0) continue;
       const next = withEntries(current, entries);
       files.set(path, next);
+      mkdirSync(dirname(join(workdir, path)), { recursive: true });
       writeFileSync(join(workdir, path), next);
       carried += entries.length;
     }
-    console.log(`#${pull.number} (${pull.head}): ${carried} pending observations compared`);
+    console.log(`#${pull.number} (${pull.head}): ${carried} pending entries compared`);
   }
   return files;
 }
@@ -223,7 +240,7 @@ function overlayPending(pending: readonly PendingPull[]): Map<string, string> {
  */
 function takeOutHeld(kept: Map<string, string>, overlaid: Map<string, string>): boolean {
   let anything = false;
-  for (const [path, after] of observationFiles()) {
+  for (const [path, after] of scanFiles()) {
     const before = overlaid.get(path) ?? "";
     const appended = appendedText(before, after);
     if (appended !== "") anything = true;
@@ -284,7 +301,7 @@ async function main(): Promise<void> {
     // a new pull request: a single one that waits for CI or a review can still merge as it is
     const pending = held.length + stuck.length;
     const replace = stuck.length > 1 || (stuck.length === 1 && conflict);
-    const changed = run("git", ["status", "--porcelain", "--", OBSERVATIONS], inRepo).trim();
+    const changed = run("git", ["status", "--porcelain", "--", ...SCAN_FOLDERS], inRepo).trim();
     if (!changed) {
       // main already has every observation of the stuck ones, and the scan added none
       for (const pull of stuck) {
@@ -307,7 +324,9 @@ async function main(): Promise<void> {
     run("git", ["config", "user.name", auth.name], inRepo);
     run("git", ["config", "user.email", auth.email], inRepo);
     run("git", ["checkout", "-B", branch], inRepo);
-    run("git", ["add", "data/observations"], inRepo);
+    // git refuses a path that does not exist, and a folder is only there once it has a file
+    const present = SCAN_FOLDERS.filter((folder) => existsSync(join(workdir, folder)));
+    run("git", ["add", ...present], inRepo);
     run("git", ["commit", "-q", "-m", commitMessage(stamp, summary)], inRepo);
     // a new branch per run: a plain push, nothing to overwrite
     run("git", ["push", "origin", `HEAD:refs/heads/${branch}`], inRepo);

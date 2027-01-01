@@ -46,11 +46,18 @@ export const ENDPOINT_LADDER: readonly EndpointStep[] = [
   },
 ];
 
+/** The authorization servers read of one MCP server; the requirement cells judge the first (022). */
+export const MAX_ISSUERS = 5;
+
 /**
- * The most requests one scan can make: PRM (2), the endpoint ladder, the pointer (1), the AS (3),
- * and one robots.txt for each host those can be on: the server's, the pointer's, the AS's (028).
+ * The most requests one scan makes of a server with one authorization server: PRM (2), the endpoint
+ * ladder, the pointer (1), the AS (3), the Server Card and the catalogue (022), and one robots.txt
+ * for each host those can be on: the server's, the pointer's, the AS's (028).
  */
-export const MAX_REQUESTS = 2 + ENDPOINT_LADDER.length + 1 + 3 + 3;
+export const MAX_REQUESTS = 2 + ENDPOINT_LADDER.length + 1 + 3 + 2 + 3;
+
+/** What each further authorization server can add: its three locations and a robots.txt. */
+export const MAX_REQUESTS_PER_ISSUER = 3 + 1;
 
 /**
  * A note for the maintainer when the listed URL itself looks wrong: every step of the ladder got

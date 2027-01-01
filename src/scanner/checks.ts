@@ -14,7 +14,7 @@ import { sameIssuer } from "./urls";
 
 const EVIDENCE_MAX = 300;
 
-function httpWord(rec: RequestRecord | undefined): string {
+export function httpWord(rec: RequestRecord | undefined): string {
   if (!rec) return "no request";
   if (rec.withheld && rec.status === null) return `not requested (${rec.detail})`;
   if (rec.error === "refused") return `refused (${rec.detail})`;
@@ -30,7 +30,7 @@ function cap(text: string): string {
   return text.length > EVIDENCE_MAX ? `${text.slice(0, EVIDENCE_MAX - 1)}…` : text;
 }
 
-function evidence(url: string, rec: RequestRecord | undefined, note: string): string {
+export function evidence(url: string, rec: RequestRecord | undefined, note: string): string {
   return cap(`${url} — ${httpWord(rec)}; ${note}`);
 }
 
@@ -65,11 +65,11 @@ function unlessReached<T extends CheckOutcome | undefined>(
   return outcome && requests.some(isTransient) ? { ...outcome, unreached: true } : outcome;
 }
 
-const recordOf = (probe: Probe, url: string | undefined) =>
+export const recordOf = (probe: Probe, url: string | undefined) =>
   probe.requests.find((r) => r.url === url);
 
 /** The well-known requests of a probe, as words for the evidence. */
-const wellKnownRequests = (probe: Probe) =>
+export const wellKnownRequests = (probe: Probe) =>
   probe.requests.filter((r) => r.url.includes("/.well-known/oauth-protected-resource"));
 
 const wellKnownTried = (probe: Probe) =>
@@ -78,7 +78,7 @@ const wellKnownTried = (probe: Probe) =>
     .join(", ");
 
 /** Every request of the endpoint ladder, as words: `GET HTTP 405, POST HTTP 400`. */
-function endpointTried(probe: Probe): string {
+export function endpointTried(probe: Probe): string {
   return probe.endpointRequests.map((r) => `${r.method ?? "GET"} ${httpWord(r)}`).join(", ");
 }
 

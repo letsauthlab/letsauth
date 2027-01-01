@@ -59,8 +59,8 @@ export const declaredFields = {
 } as const;
 
 const common = {
-  /** Where it was read, or the last place it was looked for. */
-  url: httpsUrl,
+  /** Where it was read, or the last place it was looked for. An `http` address is never read. */
+  url: link,
   /** The answer in words, as in an observation's evidence: `HTTP 200`, `HTTP 404`, `timeout`. */
   answer: z.string().min(1).max(300),
   /** Fields that are there in a form the standard does not give them. */

@@ -1,6 +1,6 @@
 /**
- * Well-known metadata locations, derived exactly as the MCP Authorization specification tells
- * clients to derive them (research R4). Nothing else is ever fetched.
+ * Metadata locations, derived exactly as the MCP specifications tell clients to derive them
+ * (research R4). Nothing else is ever fetched.
  */
 
 const PRM = "/.well-known/oauth-protected-resource";
@@ -43,3 +43,13 @@ export function wellKnownAsUrls(issuer: string): string[] {
     `${url.origin}${path}${OIDC}`,
   ];
 }
+
+/** The address MCP reserves for a Server Card: the streamable HTTP URL with `/server-card` (022). */
+export function serverCardUrl(serverUrl: string): string {
+  const url = new URL(serverUrl);
+  return `${url.origin}${cleanPath(url)}/server-card`;
+}
+
+/** The AI catalogue of the server's own host (022). */
+export const aiCatalogUrl = (serverUrl: string): string =>
+  `${new URL(serverUrl).origin}/.well-known/ai-catalog.json`;

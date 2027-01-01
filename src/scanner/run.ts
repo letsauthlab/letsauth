@@ -8,8 +8,13 @@ import type { Report } from "./report";
  * cell undecided. One more look is the whole retry: a server is asked at most twice a run.
  */
 
-/** A scan that could not judge a cell because a request failed on the way. */
-export const cutShort = (report: Report): boolean => report.checks.some((c) => c.unreached);
+/** The documents a server may do without: a failure there is not worth a second look (022). */
+const OPTIONAL = ["server-card", "ai-catalog"];
+
+/** A scan that could not judge a cell, or read a metadata document, because a request failed on the way. */
+export const cutShort = (report: Report): boolean =>
+  report.checks.some((c) => c.unreached) ||
+  Boolean(report.surface?.unreached.some((part) => !OPTIONAL.includes(part)));
 
 /** The hosts that could not be reached, with the reason: `accounts.example.com (ECONNRESET)`. */
 export function unreachedHosts(report: Report): string[] {

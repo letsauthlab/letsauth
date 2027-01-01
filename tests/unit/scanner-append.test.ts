@@ -6,15 +6,10 @@ import { parse } from "yaml";
 import { currentRevision } from "@/lib/atlas";
 import { type Dataset, getDataset } from "@/lib/data";
 import { type Fixture, recordingFetcher } from "@/scanner/fetch";
-import {
-  appendObservations,
-  authNote,
-  heldCells,
-  summarise,
-  toAppend,
-} from "@/scanner/observations";
+import { appendEntries, authNote, heldCells, summarise, toAppend } from "@/scanner/observations";
 import { type Report, scan } from "@/scanner/report";
-import { type Observation, observationFileSchema } from "@/schema";
+import { CHECKS_SINCE, checkedBefore } from "@/scanner/version";
+import { type Observation, observationFileSchema, type Surface } from "@/schema";
 
 const base = getDataset();
 const revision = currentRevision(base).id;
@@ -60,7 +55,13 @@ describe("append rule (FR-005, SC-003)", () => {
     expect(out.map((o) => o.feature)).toEqual(["mcp.as.cimd"]);
   });
 
-  it("re-observes every cell written by an older scanner version", async () => {
+  it("does not re-observe a cell because the version alone is newer (022)", async () => {
+    const r = await report();
+    const before = r.observations.map((o) => ({ ...o, observedBy: `scanner@${CHECKS_SINCE}` }));
+    expect(toAppend(await report("2026-10-16T03:17:04Z"), withObservations(before))).toEqual([]);
+  });
+
+  it("re-observes every cell written by a version with older checks", async () => {
     const r = await report();
     const old = r.observations.map((o) => ({ ...o, observedBy: "scanner@0.0.9" }));
     expect(toAppend(await report("2026-10-16T03:17:04Z"), withObservations(old))).toHaveLength(
@@ -143,7 +144,16 @@ describe("append rule (FR-005, SC-003)", () => {
   });
 });
 
-describe("appendObservations", () => {
+describe("checkedBefore (022)", () => {
+  it("compares versions by number, not as text", () => {
+    expect(checkedBefore("scanner@0.3.0", "0.4.0")).toBe(true);
+    expect(checkedBefore("scanner@0.4.0", "0.4.0")).toBe(false);
+    expect(checkedBefore("scanner@0.10.0", "0.9.0")).toBe(false);
+    expect(checkedBefore("scanner@1.0.0", "0.9.9")).toBe(false);
+  });
+});
+
+describe("appendEntries", () => {
   it("keeps the existing text as a byte-identical prefix and the result validates", async () => {
     const dir = mkdtempSync(join(tmpdir(), "scanner-append-"));
     const file = join(dir, `${server?.id}.yaml`);
@@ -153,7 +163,7 @@ describe("appendObservations", () => {
     );
     writeFileSync(file, original.replace(/\n$/, ""));
     const r = await report();
-    appendObservations(file, r.observations.slice(0, 2));
+    appendEntries(file, r.observations.slice(0, 2));
     const after = readFileSync(file, "utf8");
     expect(after.startsWith(original.replace(/\n$/, ""))).toBe(true);
     const parsed = observationFileSchema.safeParse(parse(after));
@@ -164,10 +174,10 @@ describe("appendObservations", () => {
   it("creates the file when missing and does nothing for an empty list", async () => {
     const dir = mkdtempSync(join(tmpdir(), "scanner-append-"));
     const file = join(dir, "new.yaml");
-    appendObservations(file, []);
+    appendEntries(file, []);
     expect(() => readFileSync(file)).toThrow();
     const r = await report();
-    appendObservations(file, r.observations);
+    appendEntries(file, r.observations);
     expect(observationFileSchema.parse(parse(readFileSync(file, "utf8")))).toHaveLength(
       r.observations.length,
     );
@@ -183,14 +193,12 @@ describe("authNote (009 FR-006)", () => {
     observedBy: "tester",
   });
 
-  it("names the suggestion when the class is not stated or stated unknown", async () => {
+  it("is silent when the class is not stated or stated unknown: the site shows the scan's (022)", async () => {
     const r = await report();
     expect(r.discovered?.authSuggestion).toBe("oauth");
     const bare = { ...(server as NonNullable<typeof server>), auth: undefined };
-    expect(authNote(r, bare)).toBe("auth class not stated; the endpoint's answer suggests oauth");
-    expect(authNote(r, { ...bare, auth: statement("unknown") })).toBe(
-      "auth class unknown; the endpoint's answer suggests oauth",
-    );
+    expect(authNote(r, bare)).toBeUndefined();
+    expect(authNote(r, { ...bare, auth: statement("unknown") })).toBeUndefined();
   });
 
   it("names a disagreement and is silent when the class agrees", async () => {
@@ -223,13 +231,15 @@ describe("authNote (009 FR-006)", () => {
           server: { id: server?.id ?? "", name: server?.name ?? "", url: fixture.target },
           report: r,
           appended: [],
-          authNote: "auth class not stated; the endpoint's answer suggests oauth",
+          authNote: "auth class api key (manual); the endpoint's answer suggests oauth",
         },
       ],
       "2026-10-15T03:17:04Z",
       revision,
     );
-    expect(md).toContain("| 0 | auth class not stated; the endpoint's answer suggests oauth |");
+    expect(md).toContain(
+      "| names 2 authorization servers; the first is judged; auth class api key (manual); the endpoint's answer suggests oauth |",
+    );
   });
 });
 
@@ -242,6 +252,7 @@ describe("summarise", () => {
           server: { id: server?.id ?? "", name: server?.name ?? "", url: fixture.target },
           report: r,
           appended: r.observations.slice(0, 1),
+          surface: { now: r.surface?.record as Surface },
           held: [
             {
               feature: "mcp.as.dcr",
@@ -261,10 +272,10 @@ describe("summarise", () => {
       "2026-10-15T03:17:04Z",
       revision,
     );
-    expect(md).toContain("1 observation appended");
+    expect(md).toContain("1 observation and 1 surface record appended");
     expect(md).toContain(
-      `| ${server?.name} (\`${server?.id}\`) | ${r.summary.label} | 1: \`${r.observations[0]?.feature}\` supported | 0 | held by hand: \`mcp.as.dcr\` partial (manual, jbspeakr) over scan supported |`,
+      `| ${server?.name} (\`${server?.id}\`) | ${r.summary.label} | 1: \`${r.observations[0]?.feature}\` supported | 0 | first record | names 2 authorization servers; the first is judged; held by hand: \`mcp.as.dcr\` partial (manual, jbspeakr) over scan supported |`,
     );
-    expect(md).toContain("| Down (`down`) | – | 0 | 0 | error: refused |");
+    expect(md).toContain("| Down (`down`) | – | 0 | 0 |  | error: refused |");
   });
 });

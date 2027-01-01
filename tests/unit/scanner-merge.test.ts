@@ -62,7 +62,10 @@ function github(fakes: Record<number, Fake>) {
           ? Response.json({ message: f.refuse.message }, { status: f.refuse.status })
           : Response.json({ merged: true, message: "Pull Request successfully merged" });
       }
-      if (path.includes("/files")) return Response.json(f.files ?? [file]);
+      if (path.includes("/files")) {
+        const page = Number(new URL(url).searchParams.get("page") ?? 1);
+        return Response.json((f.files ?? [file]).slice((page - 1) * 100, page * 100));
+      }
       if (path.includes("/reviews"))
         return Response.json(f.reviews ?? [{ ...approval, commit_id: `sha${number}` }]);
       if (path.startsWith("/actions/runs"))
@@ -90,6 +93,16 @@ describe("when a scanner pull request merges (spec 027)", () => {
     expect(await judge({})).toMatchObject({ state: "merge", sha: "sha1" });
   });
 
+  it("reads every page of a pull request with more than 100 files (022)", async () => {
+    const records = Array.from({ length: 172 }, (_, i) => ({
+      ...file,
+      filename: i < 72 ? `data/surfaces/s-${i}.yaml` : `data/observations/s-${i}.yaml`,
+    }));
+    expect(await judge({ files: records })).toMatchObject({ state: "merge" });
+    const late = [...records.slice(0, 171), { ...file, filename: ".github/workflows/ci.yml" }];
+    expect(await judge({ files: late })).toMatchObject({ state: "held" });
+  });
+
   it.each<[string, Fake, string]>([
     ["a draft", { pull: { draft: true } }, "draft"],
     ["someone else's", { pull: { user: { login: "mallory" } } }, "mallory"],
@@ -97,7 +110,8 @@ describe("when a scanner pull request merges (spec 027)", () => {
     ["code", { files: [file, { ...file, filename: "src/scanner/fetch.ts" }] }, "fetch.ts"],
     ["a removed line", { files: [{ ...file, deletions: 1 }] }, "more than append"],
     ["a renamed file", { files: [{ ...file, status: "renamed" }] }, "more than append"],
-    ["more files than one page", { pull: { changed_files: 101 } }, "too many files"],
+    ["files GitHub does not list", { pull: { changed_files: 2 } }, "could not all be checked"],
+    ["no file at all", { files: [] }, "changes nothing"],
     ["more reviews than one page", { reviews: Array(100).fill(approval) }, "too many reviews"],
     ["a comment review", { reviews: [{ ...approval, state: "COMMENTED" }] }, "without approving"],
     [

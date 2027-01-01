@@ -2,7 +2,7 @@ import { type CheckResult, passiveFeatures, REPORT_VERSION, type Report } from "
 import { NOT_SCANNED, noOAuth, type Summary, summarize } from "../scanner/summary";
 import { wellKnownPrmUrls } from "../scanner/urls";
 import { SCANNER_ID } from "../scanner/version";
-import type { Feature, FeatureRevision, Observation, Server } from "../schema";
+import type { Feature, FeatureRevision, Observation, Server, Surface } from "../schema";
 import {
   CATEGORY_ORDER,
   currentRevision,
@@ -12,6 +12,7 @@ import {
 } from "./atlas";
 import { authOf, hasNoOAuth } from "./classes";
 import type { Dataset } from "./data";
+import { newestSurface } from "./surfaces";
 
 /**
  * The scanner as a view on the model, for the pages: the report for a server is the set of its
@@ -45,6 +46,8 @@ export interface ScanView {
   scannedAt?: string;
   scanned: boolean;
   summary: Summary;
+  /** What the server declared at the newest scan that saw something new (022). */
+  surface?: Surface;
 }
 
 /** True for an observation the scanner wrote (any version). */
@@ -92,6 +95,7 @@ export function latestScan(
   return {
     server,
     revisionId,
+    surface: newestSurface(data, server.id),
     checks,
     scannedAt,
     scanned,
@@ -136,6 +140,7 @@ export function reportFromView(view: ScanView, generatedAt = new Date().toISOStr
     checks: view.checks,
     summary: view.summary,
     observations: [],
+    surface: view.surface ? { record: view.surface, unreached: [] } : null,
   };
 }
 

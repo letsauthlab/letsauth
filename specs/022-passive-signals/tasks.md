@@ -8,12 +8,12 @@ Model
 
 Scanner
 
-- [ ] Every authorization server, Server Card and catalogue in the probe; request budget.
-- [ ] The record, the class it shows, and the rule when it is written.
-- [ ] Every listed server is scanned; observations only where there is OAuth to judge.
-- [ ] `CHECKS_SINCE`, so that a new version does not repeat unchanged cells.
-- [ ] Weekly job: records are laid over, carried, committed and merged like observations.
-- [ ] Review instructions and their compiled workflow.
+- [x] Every authorization server, Server Card and catalogue in the probe; request budget.
+- [x] The record, the class it shows, and the rule when it is written.
+- [x] Every listed server is scanned; observations only where there is OAuth to judge.
+- [x] `CHECKS_SINCE`, so that a new version does not repeat unchanged cells.
+- [x] Weekly job: records are laid over, carried, committed and merged like observations.
+- [x] Review instructions and their compiled workflow.
 
 Site
 
