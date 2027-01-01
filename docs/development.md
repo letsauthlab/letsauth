@@ -37,7 +37,7 @@ set.
 | `pnpm check:budgets [dir]` | Byte budgets over `dist/` (gzip level 6): CSS, JavaScript, HTML, inline SVG and preloaded fonts per page, plus each island. Run `pnpm build` first. |
 | `pnpm check:contrast [--markdown] [--hex]` | WCAG contrast of the colour pairs in `src/styles/tokens.css`, light and dark; fails under 4.5:1 for text and 3:1 for glyphs and outlines. `--markdown` prints the table in `docs/design.md`, `--hex` the sRGB value of each token. |
 | `pnpm check` | validate:data, lint, check:prose, check:contrast, typecheck, unit tests, build, check:links, check:budgets. Must pass before a push. |
-| `pnpm scan <url>\|<server-id>\|--all [--write]` | The passive scanner. The only command that contacts a third-party server; `--write` appends observations and surface records. See [`scanner.md`](scanner.md). |
+| `pnpm scan <url>\|<server-id>\|--all [--write]` | The passive scanner. The only command that contacts a third-party server; `--write` appends observations and surface records. For one server, `--level anonymous` also asks it over MCP what it offers. See [`scanner.md`](scanner.md). |
 
 ## Tests
 
@@ -91,7 +91,8 @@ The record line under the header shows the newest observation's time on every pa
 `pnpm scan <server-id>` prints the report for one listed server without writing anything;
 `--write` appends the observations to `data/observations/<server-id>.yaml` and what the server declares
 to `data/surfaces/<server-id>.yaml`. The checks are in
-`src/scanner/checks.ts`, the status table they implement in `specs/004-scanner/data-model.md`.
+`src/scanner/checks.ts`, the status table they implement in `specs/004-scanner/data-model.md`. Those of the
+questions over MCP are in `src/scanner/mcp-checks.ts`, their table in `specs/024-anonymous-probe/plan.md`.
 Whenever a check's logic or evidence text changes, bump `SCANNER_VERSION` and `CHECKS_SINCE` in
 `src/scanner/version.ts`: the next run then re-observes every cell once. The fields a surface record
 keeps are in `src/schema/surface.ts`, the questions they answer in `data/facts.yaml` and

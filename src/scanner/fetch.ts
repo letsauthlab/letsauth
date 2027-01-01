@@ -109,7 +109,7 @@ const DECODERS: Record<string, () => Duplex> = {
   zstd: createZstdDecompress,
 };
 
-function decoded(res: Response): Response {
+export function decoded(res: Response): Response {
   let body = res.body;
   const encodings = (res.headers.get("content-encoding") ?? "").toLowerCase().split(",");
   for (const name of encodings.reverse()) {
@@ -165,12 +165,12 @@ export interface NodeFetcherOptions {
   resolve?: Resolver;
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
+export function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** Classifies a thrown fetch error by its cause, without depending on undici's types. */
-function classify(err: unknown): { error: FetchError; detail: string } {
+export function classify(err: unknown): { error: FetchError; detail: string } {
   const e = err as {
     name?: string;
     code?: string;
@@ -198,7 +198,7 @@ function classify(err: unknown): { error: FetchError; detail: string } {
  * The body as text; undefined when it is over the limit. With `cut`, the complete lines within the
  * limit instead: half a line of robots.txt could disallow more than the whole one.
  */
-async function readCapped(
+export async function readCapped(
   res: Response,
   maxBytes: number,
   cut = false,

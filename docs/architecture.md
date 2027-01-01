@@ -16,7 +16,7 @@ Every product on the site is a view on the same entities:
 | Server | `data/servers/<id>.yaml` | A public MCP server: URL, transport, why it is listed, what its vendor claims. |
 | Observation | `data/observations/<server>.yaml` | A dated statement that a server has a status for a feature under a revision, with a method (`manual`, `vendor-claim`, `passive-scan`, `active-scan`) and evidence. Append-only. |
 | Fact | `data/facts.yaml` | A question about a server that no specification answers with right or wrong, such as whether it offers refresh tokens, with the section that defines the field. Has no status and is never counted. |
-| Surface record | `data/surfaces/<server>.yaml` | What a server declared about itself on one day: one kind holds its public metadata, copied by the scanner, the other what it answered over MCP (the scan for it is spec 024). The answers to the facts are worked out from the newest of each. Append-only. |
+| Surface record | `data/surfaces/<server>.yaml` | What a server declared about itself on one day: one kind holds its public metadata, copied by the scanner, the other what it answered over MCP (spec 024). The answers to the facts are worked out from the newest of each. Append-only. |
 | Relation | `data/relations.yaml` | One edge between two specs: `builds-on`, `profiles`, `references`, `replaces`, `competes-with`, `solves-same-problem-as`. |
 | Scenario | `data/scenarios/<id>.yaml` | An explorer chain: actors, cited steps with the token each carries, and toggles that replace steps to show an attack or misconfiguration. |
 | Vulnerability | `data/vulnerabilities/<id>.yaml` | A published vulnerability or incident, written from its advisory: class, summary, dates, the features whose absence caused it and the toggle that replays it. |
@@ -99,7 +99,7 @@ src/
                  page head and foot every page uses are in styles/global.css
   lib/           pure functions over the dataset: atlas matrix, facts, standards graph, chains, exports, citations
   pages/         routes; file-system routing, every page pre-rendered
-  scanner/       the passive scanner: url guard, fetch, checks, summary, observations, weekly job
+  scanner/       the scanner: url guard, fetch, checks, questions over MCP, summary, observations, weekly job
   schema/        Zod schemas, the contract for data/
   styles/        tokens.css (the one token system), global.css (shared surfaces), fonts.css
 tests/
@@ -135,7 +135,8 @@ metadata (the protected-resource and authorization-server well-known documents, 
 `WWW-Authenticate` challenge, the Server Card and the AI catalogue) unless a `robots.txt` rule for the
 scanner says no, never a token, a body or an authorization flow. It judges each passively observable
 requirement of the current MCP Authorization revision and records what the server declares. It runs in exactly one place: a Scaleway Serverless Job in an EU region,
-once a week, from the image `Dockerfile` builds. A run writes observations and surface records and opens
+once a week, from the image `Dockerfile` builds. A contributor can run it by hand for one server, and only then
+can it also ask that server over MCP, without an account, what it offers (spec 024). A run writes observations and surface records and opens
 one pull request; nothing on the site triggers a scan. [`scanner.md`](scanner.md) has the request list, the
 summary and the job.
 

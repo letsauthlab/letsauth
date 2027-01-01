@@ -155,7 +155,8 @@ then each run summary lists the cell as "held by hand" when the scan disagrees.
 The passive scanner (`docs/scanner.md`) writes observations with `observedBy: scanner@<version>`
 and `method: passive-scan`. They follow the same append-only rule as everything else. Beside them it
 writes what each server declares to `data/surfaces/<server-id>.yaml` (`docs/scanner.md` › What a server
-declares), under the same rule; nobody writes that file by hand.
+declares), under the same rule; nobody writes that file by hand. With `--level anonymous` it also asks the
+server over MCP and writes what that showed with `method: active-scan` (`docs/scanner.md` › Asking over MCP).
 
 - Prefer `pnpm scan <server-id> --write` over a hand-written `passive-scan` entry: the evidence
   string is then reproducible by anyone who runs the same command.
@@ -164,7 +165,7 @@ declares), under the same rule; nobody writes that file by hand.
   claims. `unknown` means the scanner could not read a document (timeout, 5xx, a redirect to
   another host, no JSON); it is not a verdict and never turns into `unsupported` on the pages.
 - Bump `SCANNER_VERSION` and `CHECKS_SINCE` in `src/scanner/version.ts` whenever a check's logic or
-  evidence format changes. The next run then re-records every cell once, which is how the history shows
+  evidence format changes (`PROBE_CHECKS_SINCE` for a check over MCP). The next run then re-records every cell once, which is how the history shows
   which scanner produced which observation.
 
 ## Withdraw a server

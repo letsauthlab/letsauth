@@ -9,6 +9,7 @@ import type {
   Observation,
   ObservationStatus,
 } from "../schema";
+import type { AnonymousScan } from "./anonymous";
 import { runChecks } from "./checks";
 import {
   type PrmLocation,
@@ -99,6 +100,11 @@ export interface Report {
   observations: Observation[];
   /** What the server declared (022): the scan's record, or the newest one on a recorded report. */
   surface: SurfaceScan | null;
+  /**
+   * What the anonymous probe saw (024); absent when it was not asked for, null when the endpoint
+   * could not be reached and nothing more was sent.
+   */
+  anonymous?: AnonymousScan | null;
 }
 
 const PARTY_ORDER: FeatureParty[] = ["mcp-server", "authorization-server"];
@@ -195,12 +201,21 @@ export async function scan(
   data: Dataset,
   options: ScanOptions,
 ): Promise<Report> {
+  return reportOf(await probe(target.url, options), target, data, options);
+}
+
+/** The report of a finished probe. */
+export function reportOf(
+  p: Probe,
+  target: ScanTarget,
+  data: Dataset,
+  options: Pick<ScanOptions, "now" | "revisionId">,
+): Report {
   const spec = getSpec(data);
   const revisionId = options.revisionId ?? currentRevision(data).id;
   const revision = spec.revisions.find((r) => r.id === revisionId);
   if (!revision) throw new Error(`revision "${revisionId}" of "${spec.id}" not found`);
   const now = options.now ?? stamp();
-  const p = await probe(target.url, options);
   const surface = surfaceOf(p, { server: target.serverId, now });
   const seen = surface.unreached.includes("auth") ? "unknown" : surface.record.auth.class;
   const auth = target.auth === undefined || target.auth === "unknown" ? seen : target.auth;

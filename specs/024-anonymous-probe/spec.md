@@ -3,7 +3,9 @@
 Owner request, 2027-01-01: start with step 3 of the plan in
 `docs/research/2026-12-mcp-investigations.md`.
 
-**Status: draft, waiting for the owner's approval. Nothing is built and nothing is sent.**
+**Status:** the owner settled the three decisions below and approved the first of the
+[three steps](#in-three-steps) on 2027-01-01. It is built (`plan.md`, `tasks.md`), and no server has been
+asked yet. Steps 2 and 3 are open.
 
 ## Problem
 
@@ -15,11 +17,9 @@ no MCP message.
 No document replaces the question. The Server Card leaves the tools out on purpose, and vendor
 documentation is neither dated nor comparable.
 
-## Decisions for the owner
+## Decisions
 
-The rest of this document assumes the recommended answer.
-
-| | Question | Recommended | Why |
+| | Question | Answer | Why |
 |---|---|---|---|
 | A | Does a `robots.txt` rule for everyone (`*`) stop the probe? This is decision 8 of the plan. | No, only a rule that names the scanner, as in spec 028 | The three vendors with such a rule, GitLab, Linear and Sentry, offer these same servers to clients they have never met. The probe asks what each of those clients asks. Against it: RFC 9309 says otherwise, and these are protocol messages and not public documents. |
 | B | Are Zoom, Slack and Figma probed? Their terms restrict monitoring or scanning. | Yes, like every other server | The probe has no account and accepts no terms. `robots.txt` gives these three the same last word as everyone else. Their terms matter for spec 025, which signs in; decision 7 of the plan is about that. |
@@ -60,25 +60,30 @@ Constitution III asks for a reason before any request beyond public metadata run
    | 1 | `server/discover` | always |
    | 2 | `tools/list` in the current form | step 1 answered and named tools, or asked for a sign-in |
    | 3 | `initialize`, then `notifications/initialized` and `tools/list` | the server did not answer in the current form, or both steps asked for a sign-in |
+   | | `tools/list` in the current form, if it was not sent in step 2 | `initialize` failed too: the server may speak the current revision and not know `server/discover` |
    | 4 | the following pages, up to five in all | the list has more |
-   | 5 | `tools/list` once more, first page | the list is open and has two tools or more |
+   | 5 | `tools/list` once more, first page | the list is open, has two tools or more, and the server speaks the current revision: earlier ones have no rule on the order |
    | 6 | `prompts/list` and `resources/list`, first page | the server said that it has them |
    | 7 | `subscriptions/listen`, on an older server a `GET` for its stream | the server said that it announces a changed tool list |
    | 8 | `DELETE` of the session | an older server opened one |
 
 4. **"Asks for a sign-in" is said only when every way in asks for it.** A server may leave its tool list open
    and protect everything else, `server/discover` included. So a 401 does not end the probe at step 1. It
-   ends when `server/discover`, `tools/list` and `initialize` have all been refused.
+   ends when `server/discover`, `tools/list` and `initialize` have all been refused. A way in that the server
+   answers with an error, because it does not know it, counts as closed when another one asks for a sign-in.
 5. **Only a 401 is a sign-in, or a 403 with a `WWW-Authenticate` header.** A bare 403 often comes from a
    filter against bots and says nothing about the server's tools. It is `unknown`. Spec 023 counted every
    403 as a sign-in; its rule 8 and the data model change.
-6. In step 7 the connection is closed after the first message, or after ten seconds.
+6. In step 7 the connection is closed after the first message, or after ten seconds. The stream of an older
+   server is closed as soon as it is open, because nothing it could send would be judged.
 7. An answer may be JSON or an event stream. At most 4 MiB of it are read, and for at most ten seconds. What
    the server asks of the client in between is not answered.
 8. **The methods above are the only ones the scanner can send.** The transport has a closed list and refuses
    anything else, so `tools/call`, `prompts/get` and `resources/read` cannot be sent by mistake.
 9. Everything from specs 004, 027 and 028 holds: address checks, no redirect to another host, `robots.txt`
-    first, one second look at the end of the run when a request failed on the way.
+    first, one second look at the end of the run when a request failed on the way. One redirect that keeps
+    the message (307 or 308) is followed on the same host. The probe ends at the second failure on the way.
+    After a 429 it sends nothing more in that run: no `DELETE`, and no second look.
 
 ### What is kept
 
@@ -98,7 +103,7 @@ Constitution III asks for a reason before any request beyond public metadata run
 
     | Requirement | `supported` | `partial` | `unsupported` | `not-applicable` |
     |---|---|---|---|---|
-    | Answers `server/discover` | a result with revisions and capabilities | a result without one of them | answers others without an account, this one with an error | |
+    | Answers `server/discover` | a result with revisions and capabilities | a result without one of them | a result with neither, or an error although the server answers other methods without an account | |
     | Caching hints | on every result read | on some | on none | older revision |
     | Same cache scope on every page | the same | | different, or missing on some | one page; older revision |
     | Announces a changed tool list | declared, and confirmed in step 7 | declared, but not confirmed, or no stream to send it on (405) | | not declared |
@@ -131,7 +136,7 @@ Constitution III asks for a reason before any request beyond public metadata run
 
 Each is a pull request of its own. The scheduled job comes last, so that a person sees the first answers.
 
-1. **The command.** Everything above, for contributors only. The maintainer then runs it on the servers known
+1. **The command.** Everything above, for contributors only; `--all` does not take the option yet. The maintainer then runs it on the servers known
    to be open (AWS Knowledge, Hugging Face, Microsoft Learn, and DeepWiki once its address is moved from
    `/sse`), looks at the output and opens a pull request with the records.
 2. **More servers.** At least ten first-party servers with an open tool list, or one that mixes open tools

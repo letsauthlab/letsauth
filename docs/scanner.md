@@ -6,12 +6,15 @@ The scanner (roadmap 004, `specs/004-scanner/`; the discovery challenge check is
 public authorization metadata of every listed server, judges the passively observable
 requirements of the current MCP Authorization revision, and writes the result as observations,
 each with the URL it read as evidence. Beside them it records what each server declares, as a
-[surface record](#what-a-server-declares) (spec 022). It is the one piece of the project
-that contacts other servers, and it runs in exactly one place: a scheduled job on the project's
-own backend (Scaleway, EU region). Nothing on the site triggers a scan, and the only output of a
-run is a pull request against this repository.
+[surface record](#what-a-server-declares) (spec 022). A contributor can also let it
+[ask one server over MCP](#asking-over-mcp) (spec 024); the scheduled job does not do that yet. It is
+the one piece of the project that contacts other servers, and it runs on its own in exactly one place: a
+scheduled job on the project's own backend (Scaleway, EU region). Nothing on the site triggers a scan, and
+the only output of a run is a pull request against this repository.
 
 ## What it reads, and never does
+
+This is the passive scan. `--level anonymous` adds the questions [over MCP](#asking-over-mcp).
 
 Before the first request to a host it reads that host's `robots.txt` and follows the rules that name
 it ([below](#robotstxt)). For a server URL `https://h/p` it then fetches, with `GET` over HTTPS and no
@@ -43,7 +46,7 @@ credentials:
    server speaks streamable HTTP; and `https://h/.well-known/ai-catalog.json`. No check reads these
    answers. When the endpoint could not be reached in step 2, the last two are not asked for.
 
-That is all: at most 13 requests, three of them for `robots.txt`, and at most four more for each further
+That is all a passive scan sends: at most 13 requests, three of them for `robots.txt`, and at most four more for each further
 issuer; never with a token, never a body sent, never a protocol message, never an authorization flow.
 A catalogue on the vendor's main domain is not looked for, and a card that only the catalogue knows is
 not followed. `specs/022-passive-signals/spec.md` says why both are public metadata. The request to the endpoint reads what the specification requires
@@ -134,6 +137,43 @@ and a server that turns out to need no sign-in is not judged. When the scan cont
 the run summary's Notes column says so. Like the stale-URL note, that is a hint for the maintainer,
 fixed in the server file; the scanner never changes a statement.
 
+## Asking over MCP
+
+No document says which revisions a server speaks or who may see its tools. `pnpm scan <server> --level
+anonymous` therefore runs the passive scan and then asks the server itself, as every client does when it
+connects. [The spec](../specs/024-anonymous-probe/spec.md) gives the reasons and says why this is allowed;
+[the plan](../specs/024-anonymous-probe/plan.md#decision-table) has the decision table. It asks, in order and
+only as far as needed:
+
+1. `server/discover`;
+2. `tools/list`, up to five pages, and the first page once more to compare the order;
+3. for a server that does not know these: `initialize`, `notifications/initialized` and then `tools/list`;
+4. `prompts/list` and `resources/list`, one page each, if the server says that it has them;
+5. `subscriptions/listen` (on an earlier server a `GET`), if it says that it announces a changed tool list;
+6. a `DELETE` of the session, if an earlier server opened one.
+
+These methods are a closed list in `src/scanner/mcp-steps.ts`, and the channel refuses every other one, so the
+scanner cannot call a tool, fetch a prompt or read a resource. It sends no credentials. A server that asks for a
+sign-in gets three requests, no server more than 14, one after the other. After a failure on the way it asks
+once more at the end of the run, like the passive scan, but not after a 429: that ends the probe of this server
+for the run. A `robots.txt` rule for the endpoint ends it too; a rule for its path alone keeps the metadata scan.
+
+Two kinds of result come from it, both with the method `active-scan`:
+
+- **A surface record** of its own kind in `data/surfaces/<server>.yaml`: what the server declares, who may read
+  which list, and each tool by name, hints and digest. Descriptions, schemas, instructions and error messages
+  are neither stored nor printed.
+- **Observations** for the eight requirements of the core protocol. One is written only where something could be
+  judged, or where something judged before no longer can. They stay out of the matrix, the ledger and the
+  summary until the signed-in scan (roadmap 025).
+
+"Asks for a sign-in" is a 401, or a 403 with a `WWW-Authenticate` header. A bare 403 often comes from a filter
+against bots, so it is `unknown`.
+
+`src/scanner/mcp-channel.ts` sends and reads, `mcp-conversation.ts` decides what to ask next, `mcp-checks.ts`
+and `mcp-tools.ts` judge, `mcp-record.ts` keeps. Tests run against a local server
+(`tests/fixtures/mcp-server.ts`), never a real one.
+
 ## What a server declares
 
 Most of what the metadata says is neither right nor wrong: whether a server offers refresh tokens, lets
@@ -163,7 +203,11 @@ pnpm scan notion                          # a listed server by id
 pnpm scan notion --write                  # append what the scheduled run would
 pnpm scan --all --write --summary out.md  # what the scheduled job runs
 pnpm scan notion --json                   # the report as JSON (contracts/report.md)
+pnpm scan notion --level anonymous        # then ask the server over MCP as well
 ```
+
+`--level anonymous` takes one server; together with `--all` it is refused. With `--write` it also appends what
+[the questions over MCP](#asking-over-mcp) found.
 
 `--write` appends only what the append rule says. The scanner compares with its own last
 observation of a cell, never with a person's: it writes when it has none, when its last one came
@@ -324,7 +368,8 @@ judges or writes something else. When that is a check's logic or its evidence te
 ladder, the scope challenge and the scope fallbacks), raise `CHECKS_SINCE` to the same version: the append
 rule treats cells written by an older version as not yet measured, so the next run rewrites them all.
 0.5.0 added the surface records and left the checks as they were, so `CHECKS_SINCE` stayed at 0.4.0 and no
-cell was repeated. A change that only alters the text for some cells may leave `CHECKS_SINCE` alone when the evidence comparison already re-observes exactly those cells: spec 018
+cell was repeated. 0.6.0 added the questions over MCP, whose checks have a mark of their own: raise
+`PROBE_CHECKS_SINCE` when one of those changes, and the passive cells stay as they are. A change that only alters the text for some cells may leave `CHECKS_SINCE` alone when the evidence comparison already re-observes exactly those cells: spec 018
 sorted the values of `scopes_supported` and `code_challenge_methods_supported` in the evidence
 (a server may return the same set in any order) without one.
 

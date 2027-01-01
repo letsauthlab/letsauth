@@ -78,6 +78,15 @@ the site. Produced by `scan()` in `src/scanner/` and, for recorded reports, by `
       "status": "supported", "method": "passive-scan", "observedAt": "…",
       "observedBy": "scanner@0.1.0", "evidence": "…" }
   ],                                       // empty when `target.server` is null or has no OAuth (022)
+  "anonymous": {                           // 024: only with `--level anonymous`; null when the passive
+                                           // scan could not reach the endpoint, so nothing was asked
+    "revision": { "spec": "mcp", "revision": "2026-07-28" },
+    "requests": [{ "request": "POST server/discover", "answer": "HTTP 200" }],
+    "checks": [],                          // as above, for the requirements of the core protocol
+    "observations": [],                    // as above, with the method "active-scan"
+    "surface": { "record": { … } },        // the record of docs/data-model.md › Surface record
+    "cutShort": false                      // true when it is worth asking again at the end of the run
+  },
   "surface": {                             // spec 022; null in a recorded report without one
     "record": { … },                       // validates against `surfaceSchema`; what the server declares
     "unreached": []                        // parts of it that could not be read: "auth" or documents

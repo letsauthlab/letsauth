@@ -11,9 +11,13 @@ import type { Report } from "./report";
 /** The documents a server may do without: a failure there is not worth a second look (022). */
 const OPTIONAL = ["server-card", "ai-catalog"];
 
-/** A scan that could not judge a cell, or read a metadata document, because a request failed on the way. */
+/**
+ * A scan that could not judge a cell, read a metadata document or, in the anonymous probe (024), learn
+ * who may read the tools, because a request failed on the way.
+ */
 export const cutShort = (report: Report): boolean =>
   report.checks.some((c) => c.unreached) ||
+  Boolean(report.anonymous?.cutShort) ||
   Boolean(report.surface?.unreached.some((part) => !OPTIONAL.includes(part)));
 
 /** The hosts that could not be reached, with the reason: `accounts.example.com (ECONNRESET)`. */

@@ -27,7 +27,7 @@ front page and advertises the lab; keep working notes out of it.
 - `pnpm check:append-only` — fails if an existing observation or surface record was edited or removed.
 - `pnpm scan <url>|<server-id>|--all [--write]` — the passive scanner (`docs/scanner.md`). The only
   command in the repo that contacts a third-party server; `--write` appends observations and surface
-  records.
+  records. `--level anonymous` (one server, by hand) also asks it over MCP what it offers (spec 024).
 
 ## Conventions
 
@@ -44,7 +44,8 @@ front page and advertises the lab; keep working notes out of it.
   the one definition. A toggle is its own static page; one toggle at a time.
 - `src/scanner/` is the only code that may contact a server, and only through `pnpm scan` (run
   by the scheduled job or a contributor); the site build never imports anything that fetches.
-  There is no on-demand scanning for visitors. Seed data is `vendor-claim` or `manual`; scanner
+  There is no on-demand scanning for visitors. The MCP methods it can send are the closed list in
+  `src/scanner/mcp-steps.ts`; it never calls a tool, and keeps no text a server wrote. Seed data is `vendor-claim` or `manual`; scanner
   cells arrive by pull request.
 - One token system: `src/styles/tokens.css`. Components use tokens, never literal colours.
   Colours are OKLCH pairs resolved with `light-dark()`; `data-theme` only flips `color-scheme`.

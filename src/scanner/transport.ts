@@ -11,10 +11,18 @@ import { defaultResolver, guardUrl, type Resolver } from "./guard";
  */
 export const ADDRESS_ATTEMPT_MS = 2_500;
 
+export interface RequestOptions {
+  method: string;
+  headers: Record<string, string>;
+  signal: AbortSignal;
+  /** A message of the anonymous probe (024); no other request has one. */
+  body?: string;
+}
+
 /** Resolve once per hop. The socket uses only these validated addresses, never a second lookup. */
 export async function pinnedRequest(
   input: string,
-  options: { method: string; headers: Record<string, string>; signal: AbortSignal },
+  { body, ...options }: RequestOptions,
   resolve: Resolver = defaultResolver,
 ): Promise<Response> {
   let addresses: string[] = [];
@@ -70,6 +78,6 @@ export async function pinnedRequest(
       },
     );
     request.on("error", reject);
-    request.end();
+    request.end(body);
   });
 }
