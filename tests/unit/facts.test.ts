@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getDataset } from "@/lib/data";
-import { type FactAnswer, factGroups, READERS, readFact } from "@/lib/facts";
+import { answerLabel, type FactAnswer, factGroups, READERS, readFact } from "@/lib/facts";
 import { latestScan, requestLadder } from "@/lib/scanner";
 import { newestSurface } from "@/lib/surfaces";
 import type { Surface, SurfaceDocument } from "@/schema";
@@ -59,6 +59,23 @@ describe("facts (spec 022)", () => {
     ];
     for (const [id, declares, expected] of cases)
       expect(answer(id, declares).answer, `${id} ${JSON.stringify(declares)}`).toBe(expected);
+  });
+
+  it("are worded as what the server declares, never as if they had been tested", () => {
+    for (const fact of data.facts) {
+      const looked = fact.fields.length === 0;
+      expect(answerLabel(fact, "yes")).toBe(looked ? "Found" : "Declared");
+      expect(answerLabel(fact, "no")).toBe(looked ? "Not found" : "Declared as not offered");
+      expect(answerLabel(fact, "not-stated")).toBe("Not stated");
+      expect(answerLabel(fact, "not-read")).toBe("Not read");
+    }
+    const bound = answer("dpop-accepted", {
+      dpop_bound_access_tokens_required: true,
+      dpop_signing_alg_values_supported: ["ES256"],
+    });
+    expect(bound.note).toBe(
+      "The metadata says that every token must be bound. DPoP algorithms: ES256.",
+    );
   });
 
   it("say what the client credentials extension would still miss", () => {

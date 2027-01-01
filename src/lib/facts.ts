@@ -8,12 +8,16 @@ import type { Fact, Surface, SurfaceDocument } from "../schema";
 
 export type FactAnswer = "yes" | "no" | "not-stated" | "not-read";
 
-export const ANSWER_LABEL: Record<FactAnswer, string> = {
-  yes: "Yes",
-  no: "No",
-  "not-stated": "Not stated",
-  "not-read": "Not read",
-};
+/**
+ * How the page words an answer. Nothing behind a field was tested, so a field is "declared", never
+ * "yes"; a document is another matter, because the scan looked for it itself.
+ */
+export function answerLabel(fact: Pick<Fact, "fields">, answer: FactAnswer): string {
+  if (answer === "not-stated") return "Not stated";
+  if (answer === "not-read") return "Not read";
+  if (fact.fields.length === 0) return answer === "yes" ? "Found" : "Not found";
+  return answer === "yes" ? "Declared" : "Declared as not offered";
+}
 
 export interface FactReading {
   answer: FactAnswer;
@@ -76,8 +80,8 @@ export const READERS: Record<string, (declares: never) => FactReading> = {
     return {
       answer: "yes",
       note: missing
-        ? `The grant is offered. The MCP extension for it also asks for ${missing}.`
-        : "The grant is offered, with the metadata that the MCP extension for it asks for.",
+        ? `The grant is listed. The MCP extension for it also asks for ${missing}.`
+        : "The grant is listed, with the metadata that the MCP extension for it asks for.",
     };
   },
   "enterprise-managed": ({ authorization_grant_profiles_supported: p }: AuthorizationServer) =>
@@ -93,11 +97,11 @@ export const READERS: Record<string, (declares: never) => FactReading> = {
     if (prm.dpop_bound_access_tokens_required)
       return {
         answer: "yes",
-        note: `Required${algs ? `, with ${list(algs)}` : ""}: an unbound token is refused.`,
+        note: `The metadata says that every token must be bound.${algs ? ` DPoP algorithms: ${list(algs)}.` : ""}`,
       };
     if (!algs) return { answer: "not-stated", note: "The metadata lists no DPoP algorithms." };
     return algs.length > 0
-      ? { answer: "yes", note: `Accepted, not required. DPoP algorithms: ${list(algs)}.` }
+      ? { answer: "yes", note: `The metadata does not require it. DPoP algorithms: ${list(algs)}.` }
       : { answer: "no", note: "The list of DPoP algorithms is empty." };
   },
   "token-in-query": ({ bearer_methods_supported: methods }: ProtectedResource) =>

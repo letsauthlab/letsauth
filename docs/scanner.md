@@ -138,7 +138,9 @@ fixed in the server file; the scanner never changes a statement.
 
 Most of what the metadata says is neither right nor wrong: whether a server offers refresh tokens, lets
 an app without a secret connect, or has a Server Card. Such a *fact* has no status and is never counted
-(`docs/data-model.md` › Fact). The scanner does not answer the facts. It copies the fields they need into
+(`docs/data-model.md` › Fact). It says what the server declares, not that it is true: a listed grant may
+be meant for the vendor's other APIs, and a listed revocation endpoint may not work. Testing that needs
+a signed-in scan (roadmap 025). The scanner does not answer the facts either. It copies the fields they need into
 a surface record in `data/surfaces/<server>.yaml`, and the site works out the answers
 (`src/lib/facts.ts`), so a better reading needs no new scan.
 

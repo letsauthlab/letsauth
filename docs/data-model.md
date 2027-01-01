@@ -145,7 +145,9 @@ status, and is never counted in the matrix, the ledger or a scan summary. All fa
 | `cites` | Citation | The revision and section that define the fields |
 
 The answer is not stored. It is worked out from the newest surface record (`src/lib/facts.ts`) as
-*yes*, *no*, *not stated* or *not read*, so a better reading needs no new scan.
+*yes*, *no*, *not stated* or *not read*, so a better reading needs no new scan. Nothing a field says is
+tested, so the page words *yes* as "Declared" and *no* as "Declared as not offered"; for a document,
+which the scan looks for itself, as "Found" and "Not found".
 
 ### Surface record
 

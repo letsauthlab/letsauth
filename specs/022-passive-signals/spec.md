@@ -46,7 +46,9 @@ specifications do not make.
 
 4. **An absent field is "not stated".** The page adds what the standard assumes in that case, where it
    assumes something. A field whose value has another form than the standard gives it is named as such
-   and not read.
+   and not read. Nothing a field says is tested, so the page words an answer as "Declared" or "Declared
+   as not offered", never as "Yes" or "No", and says so above the tables. A document the scan looked for
+   itself is "Found" or "Not found".
 5. **Every authorization server is read**, up to five per MCP server, each with its own facts. The
    requirement cells still judge the first. No listed server names more than one today, so a rule for
    judging several would have nothing to be tested on; the run summary says when one appears.

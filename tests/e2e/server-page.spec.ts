@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { cellHistory, currentCell, currentRevision, matrixColumns } from "../../src/lib/atlas";
 import { getDataset } from "../../src/lib/data";
-import { factGroups } from "../../src/lib/facts";
+import { answerLabel, factGroups } from "../../src/lib/facts";
 import { newestSurface } from "../../src/lib/surfaces";
 import { expectNoSeriousA11yViolations, hideNightlyData } from "./helpers";
 
@@ -113,6 +113,9 @@ test.describe("server page (US2)", () => {
       for (const row of group.rows) {
         const line = block.locator(`tr[data-fact="${row.fact.id}"]`);
         await expect(line).toHaveAttribute("data-answer", row.answer);
+        await expect(line.locator(".declares__answer")).toHaveText(
+          answerLabel(row.fact, row.answer),
+        );
         await expect(line.locator(".citation a")).toHaveText(row.fact.cites.section);
         await expect(line.locator(".evidence a").first()).toHaveAttribute("href", row.url);
       }

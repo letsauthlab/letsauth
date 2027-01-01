@@ -26,7 +26,7 @@ import {
   authOf,
 } from "@/lib/classes";
 import { getDataset } from "@/lib/data";
-import { ANSWER_LABEL, type FactGroup, factGroups } from "@/lib/facts";
+import { answerLabel, type FactGroup, factGroups } from "@/lib/facts";
 import { CATEGORY_LABEL, METHOD_LABEL, PARTY_LABEL } from "@/lib/labels";
 import { latestScan, requestLadder } from "@/lib/scanner";
 import { tallyLine } from "@/scanner/summary";
@@ -418,9 +418,10 @@ const classes = [
             <h2 id="declares">What it declares</h2>
             {surface ? (
               <p class="declares__lede">
-                Facts from the server's public metadata. No specification demands them, so no answer
-                is right or wrong and none is counted. "Not stated" means the metadata leaves the
-                field out. Recorded on{" "}
+                What the server's public metadata says about it. The scan copies this and does not
+                test whether it is true. No specification demands any of it, so no answer is right or
+                wrong and none is counted. "Not stated" means the metadata leaves the field out.
+                Recorded on{" "}
                 <time datetime={surface.observedAt}>{surface.observedAt.slice(0, 10)}</time> by{" "}
                 {surface.observedBy}, the last time a scan saw something new.
               </p>
@@ -462,7 +463,7 @@ const classes = [
                               </span>
                             </th>
                             <td class:list={["declares__answer", { muted: row.answer === "not-stated" || row.answer === "not-read" }]}>
-                              {ANSWER_LABEL[row.answer]}
+                              {answerLabel(row.fact, row.answer)}
                             </td>
                             <td class="evidence">
                               <a href={row.url} rel="noopener">source</a>
@@ -733,7 +734,6 @@ const classes = [
   .declares .declares__answer {
     width: 7rem;
     min-width: 0;
-    white-space: nowrap;
   }
   .declares .evidence {
     width: 20rem;
