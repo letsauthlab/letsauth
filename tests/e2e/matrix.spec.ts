@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { currentCell, currentRevision, matrixFor } from "../../src/lib/atlas";
-import { ACCESS_ORDER, AUTH_ORDER, accessOf, authOf, countBy } from "../../src/lib/classes";
+import { ACCESS_ORDER, AUTH_ORDER, accessOf, countBy } from "../../src/lib/classes";
 import { getDataset } from "../../src/lib/data";
 import { METHOD_LABEL } from "../../src/lib/labels";
 import { latestScan } from "../../src/lib/scanner";
+import { authIn } from "../../src/lib/surfaces";
 import {
   expectEndStateUnderReducedMotion,
   expectNoSeriousA11yViolations,
@@ -14,6 +15,8 @@ import {
 const data = getDataset();
 const revision = currentRevision(data);
 const matrix = matrixFor(data, revision.id);
+// what the server file states, else what the scan saw (022): a scanner pull request can change it
+const authOf = authIn(data);
 const STATUSES = ["supported", "partial", "unsupported", "unknown", "not-applicable"];
 
 // a server whose newest observation on mcp.as.dcr is "unsupported" with evidence

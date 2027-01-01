@@ -48,7 +48,7 @@
   cites: { spec: rfc9449, revision: rfc, section: "5.1. Authorization Server Metadata" }
 - id: dpop-accepted
   name: Tokens bound to a key, when used
-  about: Whether the MCP server checks that binding, and whether it insists on it.
+  about: Whether the MCP server takes tokens that are useless without the client's private key (DPoP), and whether it insists on them.
   document: protected-resource
   fields: [dpop_signing_alg_values_supported, dpop_bound_access_tokens_required]
   cites: { spec: rfc9728, revision: rfc, section: "2. Protected Resource Metadata" }

@@ -17,7 +17,7 @@ Scanner
 
 Site
 
-- [ ] Answers from the newest record; the class of a server that states none.
-- [ ] Server page, scanner page, exports, legends.
-- [ ] `docs/scanner.md`, `docs/architecture.md`, `docs/atlas-maintenance.md`, roadmap and plan status.
-- [ ] All checks; the server page looked at in light, dark and at phone width.
+- [x] Answers from the newest record; the class of a server that states none.
+- [x] Server page, scanner page, exports, legends.
+- [x] `docs/scanner.md`, `docs/architecture.md`, `docs/atlas-maintenance.md`, roadmap and plan status.
+- [x] All checks; the server page looked at in light, dark and at phone width.

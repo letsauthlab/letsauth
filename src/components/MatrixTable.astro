@@ -197,8 +197,8 @@ const shortLabel = (id: string) => id.split(".").slice(2).join(".") || id;
         {
           rows.map((server) => {
             const access = accessOf(server);
-            const auth = authOf(server);
             const scan = scans?.get(server.id);
+            const auth = authOf(server, scan?.surface);
             return (
               <tr
                 data-server={server.id}
@@ -219,7 +219,7 @@ const shortLabel = (id: string) => id.split(".").slice(2).join(".") || id;
                       </span>
                       <span
                         class:list={["class", { derived: auth.derived }]}
-                        title={`Auth: ${AUTH_LABEL[auth.value]}${auth.derived ? " (not yet stated)" : ""}`}
+                        title={`Auth: ${AUTH_LABEL[auth.value]}${auth.derived ? " (not yet stated)" : auth.seen ? " (seen by the scan)" : ""}`}
                       >
                         <ClassIcon kind="auth" value={auth.value} />
                         <span class="visually-hidden">Auth: {AUTH_LABEL[auth.value]}</span>

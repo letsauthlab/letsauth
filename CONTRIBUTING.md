@@ -27,7 +27,7 @@ Four rules, all enforced by `pnpm validate:data` and CI:
 1. **Evidence.** Every observation carries `evidence` a reviewer can open (a URL) or verify (a
    precise note). A note instead of a URL is acceptable only for `manual` observations and must
    say what was done.
-2. **Append-only.** An existing observation is never edited or removed. A correction is a new
+2. **Append-only.** An existing observation or surface record is never edited or removed. A correction is a new
    entry with a newer `observedAt`; the newest wins and the history stays visible.
 3. **Unknown is a value.** Use `unknown` to record that you looked and could not tell, and
    `not-applicable` when the feature cannot apply. Never write `unsupported` for "could not
@@ -37,7 +37,8 @@ Four rules, all enforced by `pnpm validate:data` and CI:
    `note` and, where one exists, a `source`.
 
 `observedBy` is your handle. Scanner observations (`observedBy: scanner@<version>`) come from
-`pnpm scan` and are never edited by hand; prefer `pnpm scan <server-id> --write` over a
+`pnpm scan` and are never edited by hand, like the surface records in `data/surfaces/`, which hold what
+a server declares about itself; prefer `pnpm scan <server-id> --write` over a
 hand-written `passive-scan` entry, so the evidence is reproducible by anyone.
 
 After editing, run `pnpm validate:data` and, to see the result, `pnpm dev`.

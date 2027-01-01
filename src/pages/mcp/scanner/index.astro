@@ -4,9 +4,9 @@ import Base from "@/layouts/Base.astro";
 import { currentRevision } from "@/lib/atlas";
 import { getDataset } from "@/lib/data";
 import { passiveChecks, scannerFacts, scannerIndex, unscannedFeatures } from "@/lib/scanner";
-import { MAX_REQUESTS } from "@/scanner/discovery";
+import { MAX_ISSUERS, MAX_REQUESTS, MAX_REQUESTS_PER_ISSUER } from "@/scanner/discovery";
 import { SUMMARY_RULE } from "@/scanner/summary";
-import { wellKnownAsUrls, wellKnownPrmUrls } from "@/scanner/urls";
+import { aiCatalogUrl, serverCardUrl, wellKnownAsUrls, wellKnownPrmUrls } from "@/scanner/urls";
 import { SCANNER_NAME, USER_AGENT } from "@/scanner/version";
 
 const data = getDataset();
@@ -55,6 +55,16 @@ const ladder = [
         ? "authorization server metadata for the first issuer the metadata names (RFC 8414)"
         : `if not found yet: OpenID Connect Discovery, ${i === 1 ? "path-inserted" : "path-appended"}`,
   })),
+  {
+    method: "GET",
+    url: serverCardUrl(example.server),
+    note: "the Server Card, at the address MCP reserves for it; not on servers that use SSE",
+  },
+  {
+    method: "GET",
+    url: aiCatalogUrl(example.server),
+    note: "the AI catalogue of the server's own host; its entries are not followed",
+  },
 ];
 ---
 
@@ -70,8 +80,9 @@ const ladder = [
       <p class="lede">
         Once a week the scanner reads the public authorization metadata of each listed MCP server
         and judges the {checks.length} requirements of MCP Authorization {revision.id} that this
-        metadata can answer. It sends no token and no credentials, and starts no authorization
-        flow. Its results reach the atlas as observations, by pull request.
+        metadata can answer. It also records what the metadata declares beyond them. It sends no
+        token and no credentials, and starts no authorization flow. Its results reach the atlas by
+        pull request.
       </p>
       <dl class="facts" aria-label="Scanner at a glance">
         <div>
@@ -113,15 +124,20 @@ const ladder = [
         </ol>
       </div>
       <p class="how__after">
-        At most {MAX_REQUESTS} requests over HTTPS, one <code>robots.txt</code> per host included,
-        no credentials, no body sent, redirects followed only on the same host (those of
+        At most {MAX_REQUESTS} requests over HTTPS, one <code>robots.txt</code> per host included.
+        A server can name more than one authorization server: up to {MAX_ISSUERS} are read, each with
+        at most {MAX_REQUESTS_PER_ISSUER} requests, and the checks judge the first. No credentials,
+        no body sent, redirects followed only on the same host (those of
         a <code>robots.txt</code> may lead elsewhere). It identifies itself as <code>{USER_AGENT}</code>. The
         challenge is the only thing read from the endpoint, and it is what every anonymous client
         receives; that is why it still counts as a passive scan (<a
           href={`${repo}/blob/main/specs/008-discovery-challenge/spec.md`}
           rel="noopener">why</a>, and <a
           href={`${repo}/blob/main/specs/010-discovery-strategies/spec.md`}
-          rel="noopener">why the empty POST is too</a>).
+          rel="noopener">why the empty POST is too</a>). The Server Card and the catalogue are
+        published for clients that have never met the server (<a
+          href={`${repo}/blob/main/specs/022-passive-signals/spec.md`}
+          rel="noopener">why they are read</a>).
       </p>
       <div class="how__grid">
         <section class="panel" aria-labelledby="status-title">
@@ -141,6 +157,10 @@ const ladder = [
           <p>
             Every observation starts with the URL that decided it and names the field and
             value, so a reviewer can open it.
+          </p>
+          <p>
+            <strong>Facts</strong> have no status. No specification asks a server for refresh tokens
+            or a Server Card, so a fact only says what the server declares. It is never counted.
           </p>
         </section>
         <section class="panel" id="summary-rule" aria-labelledby="summary-title">
@@ -164,12 +184,12 @@ const ladder = [
         <a href="/">matrix</a>: the matrix cells are the latest observations, and
         "scan" next to each server name opens that server's page. There the {checks.length} checks
         are rows of the feature tables, marked passive scan with the metadata each one read; the
-        status panel counts them per requirement level, and "What the scanner asked" lists the
-        requests behind them with the answer each got. A server without a scanner
+        status panel counts them per requirement level, "What it declares" holds the facts, and "What
+        the scanner asked" lists the requests behind both with the answer each got. A server without a scanner
         observation reads "not scanned": no run has been able to read its metadata yet, or none
         has taken place since it was listed. Servers whose <a href="/#f-auth">auth class</a> is API
-        key or no authentication read "no OAuth" and are not scanned; a server whose class is not yet
-        stated is scanned, and the run summary says what its endpoint's answer suggests.
+        key or no authentication read "no OAuth": they have facts, and no requirement to check. Where
+        nobody has stated the class, the page shows what the scan saw.
       </p>
     </section>
 
@@ -184,8 +204,9 @@ const ladder = [
 pnpm scan notion                        # a listed server by id
 pnpm scan notion --write                # append what the scheduled run would</code></pre>
         <p>
-          <code>--write</code> appends observations to <code>data/observations/&lt;id&gt;.yaml</code>{" "}
-          following the same append rule as the scheduled run; open a pull request with the result.
+          <code>--write</code> appends observations to <code>data/observations/&lt;id&gt;.yaml</code> and
+          a surface record to <code>data/surfaces/&lt;id&gt;.yaml</code>, following the same append
+          rules as the scheduled run; open a pull request with the result.
           See <a href={`${repo}/blob/main/docs/scanner.md`} rel="noopener">docs/scanner.md</a>.
         </p>
       </section>
@@ -218,7 +239,8 @@ pnpm scan notion --write                # append what the scheduled run would</c
             rel="noopener">why</a>). To leave the atlas as well,{" "}
           <a href={issue} rel="noopener">withdraw the server</a>; a withdrawn server is never
           contacted again. The scanner only reads what a server publishes for every client: its
-          metadata documents and the challenge it sends to anyone without a token.
+          metadata documents, its Server Card and catalogue, and the challenge it sends to anyone
+          without a token.
         </p>
       </section>
     </div>

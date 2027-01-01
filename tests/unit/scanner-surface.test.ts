@@ -39,7 +39,8 @@ function site(answers: Record<string, Answer>): Fetcher & { asked: string[] } {
   const fetcher = async (url: string, mode?: string): Promise<FetchResult> => {
     const key = mode === "challenge-post" ? `POST ${url}` : url;
     if (!url.endsWith("/robots.txt")) asked.push(key);
-    return { url, kind: "absent", status: 404, ...answers[key] } as FetchResult;
+    const method = mode === "challenge-post" ? { method: "POST" } : {};
+    return { url, kind: "absent", status: 404, ...method, ...answers[key] } as FetchResult;
   };
   return Object.assign(fetcher as Fetcher, { asked });
 }
@@ -218,7 +219,10 @@ describe("how a server signs clients in (spec 022)", () => {
   it("is none for an event stream without credentials, not for a web page", async () => {
     const stream = { kind: "absent", status: 200, contentType: "text/event-stream" };
     const page = { kind: "absent", status: 200, contentType: "text/html" };
-    expect((await seen({ [URL_]: stream as Answer }))?.class).toBe("none");
+    expect(await seen({ [URL_]: stream as Answer })).toEqual({
+      class: "none",
+      evidence: `${URL_} — HTTP 200; answered without credentials (GET HTTP 200, POST HTTP 404)`,
+    });
     expect((await seen({ [URL_]: page as Answer }))?.class).toBe("unknown");
     expect((await seen({ [URL_]: page as Answer, [`POST ${URL_}`]: unauthorized }))?.class).toBe(
       "unknown",

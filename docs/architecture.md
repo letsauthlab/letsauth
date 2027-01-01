@@ -15,6 +15,8 @@ Every product on the site is a view on the same entities:
 | Feature | `data/features/<id>.yaml` | One requirement of the MCP Authorization spec, with the level (MUST, SHOULD, MAY) it has in each revision that defines it and the section it comes from. |
 | Server | `data/servers/<id>.yaml` | A public MCP server: URL, transport, why it is listed, what its vendor claims. |
 | Observation | `data/observations/<server>.yaml` | A dated statement that a server has a status for a feature under a revision, with a method (`manual`, `vendor-claim`, `passive-scan`, `active-scan`) and evidence. Append-only. |
+| Fact | `data/facts.yaml` | A question about a server that no specification answers with right or wrong, such as whether it offers refresh tokens, with the section that defines the field. Has no status and is never counted. |
+| Surface record | `data/surfaces/<server>.yaml` | What a server declared about itself on one day, copied from its public metadata by the scanner. The answers to the facts are worked out from the newest one. Append-only. |
 | Relation | `data/relations.yaml` | One edge between two specs: `builds-on`, `profiles`, `references`, `replaces`, `competes-with`, `solves-same-problem-as`. |
 | Scenario | `data/scenarios/<id>.yaml` | An explorer chain: actors, cited steps with the token each carries, and toggles that replace steps to show an attack or misconfiguration. |
 | Vulnerability | `data/vulnerabilities/<id>.yaml` | A published vulnerability or incident, written from its advisory: class, summary, dates, the features whose absence caused it and the toggle that replays it. |
@@ -84,7 +86,8 @@ edge rules for the moved JSON exports, which a forwarding page cannot serve.
 ## Repository layout
 
 ```
-data/            the dataset: specs, features, servers, observations, relations, scenarios, vulnerabilities (YAML)
+data/            the dataset: specs, features, servers, observations, facts, surface records, relations,
+                 scenarios, vulnerabilities (YAML)
 docs/            this documentation, the roadmap and the research notes
 public/          static assets copied as is: brand SVGs, favicon, social card, robots.txt
 scripts/         command-line entry points: validate-data, scan, scan-nightly, append-only check,
@@ -94,7 +97,7 @@ src/
   components/    Astro components and the Svelte islands (matrix, standards map, explorer, scan transcript)
   layouts/       Base (header, footer, theme) and Document (long-form pages); the shared
                  page head and foot every page uses are in styles/global.css
-  lib/           pure functions over the dataset: atlas matrix, standards graph, chains, exports, citations
+  lib/           pure functions over the dataset: atlas matrix, facts, standards graph, chains, exports, citations
   pages/         routes; file-system routing, every page pre-rendered
   scanner/       the passive scanner: url guard, fetch, checks, summary, observations, weekly job
   schema/        Zod schemas, the contract for data/
@@ -128,12 +131,12 @@ tests/
 ## The scanner
 
 The scanner is the one backend and the only code that contacts third-party servers. It reads public
-OAuth metadata (the protected-resource and authorization-server well-known documents and the
-`WWW-Authenticate` challenge) unless a `robots.txt` rule for the scanner says no, never a token, a
-body or an authorization flow, and judges each passively observable requirement of the current MCP
-Authorization revision. It runs in exactly one place: a Scaleway Serverless Job in an EU region,
-once a week, from the image `Dockerfile` builds. A run writes observations and opens one pull
-request; nothing on the site triggers a scan. [`scanner.md`](scanner.md) has the request list, the
+metadata (the protected-resource and authorization-server well-known documents, the
+`WWW-Authenticate` challenge, the Server Card and the AI catalogue) unless a `robots.txt` rule for the
+scanner says no, never a token, a body or an authorization flow. It judges each passively observable
+requirement of the current MCP Authorization revision and records what the server declares. It runs in exactly one place: a Scaleway Serverless Job in an EU region,
+once a week, from the image `Dockerfile` builds. A run writes observations and surface records and opens
+one pull request; nothing on the site triggers a scan. [`scanner.md`](scanner.md) has the request list, the
 summary and the job.
 
 ## Hosting and delivery

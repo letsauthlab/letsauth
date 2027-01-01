@@ -1,4 +1,5 @@
 import { CATEGORY_ORDER, currentRevision, featureInRevision, getSpec } from "../lib/atlas";
+import { isNoOAuth } from "../lib/classes";
 import type { Dataset } from "../lib/data";
 import type {
   AuthClass,
@@ -203,7 +204,7 @@ export async function scan(
   const surface = surfaceOf(p, { server: target.serverId, now });
   const seen = surface.unreached.includes("auth") ? "unknown" : surface.record.auth.class;
   const auth = target.auth === undefined || target.auth === "unknown" ? seen : target.auth;
-  const without = target.serverId && (auth === "none" || auth === "api-key") ? auth : undefined;
+  const without = target.serverId && isNoOAuth(auth) ? auth : undefined;
   const features = without ? [] : passiveFeatures(data, revisionId);
   const runs = runChecks(p, features);
   const checks: CheckResult[] = runs.map(({ feature, outcome }) => {

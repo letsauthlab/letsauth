@@ -125,7 +125,7 @@ export function authSeen(p: Probe): { class: AuthClass; evidence: string } {
   if (open)
     return {
       class: "none",
-      evidence: evidence(url, open, `${open.method ?? "GET"} answered without credentials`),
+      evidence: evidence(url, open, `answered without credentials (${endpointTried(p)})`),
     };
   return {
     class: "unknown",

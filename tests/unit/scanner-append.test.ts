@@ -21,7 +21,7 @@ if (!server) throw new Error("no server");
 
 /** A dataset with the real servers and features but only the given observations. */
 function withObservations(observations: Observation[]): Dataset {
-  return { ...base, observations, locations: undefined };
+  return { ...base, surfaces: [], observations, locations: undefined };
 }
 
 async function report(now = "2026-10-15T03:17:04Z"): Promise<Report> {

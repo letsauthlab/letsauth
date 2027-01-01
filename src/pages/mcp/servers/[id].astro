@@ -26,6 +26,7 @@ import {
   authOf,
 } from "@/lib/classes";
 import { getDataset } from "@/lib/data";
+import { ANSWER_LABEL, type FactGroup, factGroups } from "@/lib/facts";
 import { CATEGORY_LABEL, METHOD_LABEL, PARTY_LABEL } from "@/lib/labels";
 import { latestScan, requestLadder } from "@/lib/scanner";
 import { tallyLine } from "@/scanner/summary";
@@ -78,7 +79,16 @@ const pct = (n: number) => Math.round((n / columns.length) * 1000) / 10;
 const scanView = latestScan(data, server);
 const ladder = requestLadder(scanView);
 const access = accessOf(server);
-const auth = authOf(server);
+const surface = scanView.surface;
+const auth = authOf(server, surface);
+const declared = surface ? factGroups(data.facts, surface) : [];
+const groupKey = (g: FactGroup) => g.issuer ?? "mcp-server";
+// facts cite several standards, so each names its own: "RFC 8414", else the standard's name
+const standardOf = (id: string) =>
+  id
+    .match(/^rfc(\d+)$/)?.[0]
+    .toUpperCase()
+    .replace("RFC", "RFC ") ?? data.specs.find((s) => s.id === id)?.name;
 const classes = [
   {
     key: "access",
@@ -94,7 +104,8 @@ const classes = [
     view: auth,
     name: AUTH_LABEL[auth.value],
     description: AUTH_DESCRIPTION[auth.value],
-    statement: server.auth,
+    // what the scan saw reads like a statement: method, date, observer, evidence (022)
+    statement: auth.seen ? { ...auth.seen, evidence: auth.seen.auth.evidence } : server.auth,
   },
 ];
 ---
@@ -403,6 +414,78 @@ const classes = [
             );
           })}
 
+          <section class="party" aria-labelledby="declares">
+            <h2 id="declares">What it declares</h2>
+            {surface ? (
+              <p class="declares__lede">
+                Facts from the server's public metadata. No specification demands them, so no answer
+                is right or wrong and none is counted. "Not stated" means the metadata leaves the
+                field out. Recorded on{" "}
+                <time datetime={surface.observedAt}>{surface.observedAt.slice(0, 10)}</time> by{" "}
+                {surface.observedBy}, the last time a scan saw something new.
+              </p>
+            ) : (
+              <p class="declares__lede" id="no-record">
+                Nothing recorded yet. The weekly scan records here what the server's public metadata says
+                beyond the requirements, for example whether it offers refresh tokens.
+              </p>
+            )}
+            {declared.map((group) => (
+              <div data-declares={groupKey(group)}>
+                <h3>{group.issuer ? <>Authorization server <code>{group.issuer}</code></> : "MCP server"}</h3>
+                {group.missing && (
+                  <p class="declares__missing">
+                    {group.issuer ? "Its metadata was not read" : "No protected resource metadata was read"}{" "}
+                    (<a href={group.missing.url} rel="noopener">{group.missing.answer}</a>){group.issuer ? "." : ", so the scan knows no authorization server."}
+                  </p>
+                )}
+                {group.rows.length > 0 && (
+                  <div class="table-wrap">
+                    <table class="features declares">
+                      <thead>
+                        <tr>
+                          <th scope="col">Fact</th>
+                          <th scope="col">Answer</th>
+                          <th scope="col">Evidence</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {group.rows.map((row) => (
+                          <tr data-fact={row.fact.id} data-answer={row.answer}>
+                            <th scope="row">
+                              {row.fact.name}
+                              <span class="meta">{row.fact.about}</span>
+                              <span class="meta">
+                                <a href={`/standards/${row.fact.cites.spec}/`}>{standardOf(row.fact.cites.spec)}</a>
+                                {" · "}
+                                <Citation entry={row.fact.cites} />
+                              </span>
+                            </th>
+                            <td class:list={["declares__answer", { muted: row.answer === "not-stated" || row.answer === "not-read" }]}>
+                              {ANSWER_LABEL[row.answer]}
+                            </td>
+                            <td class="evidence">
+                              <a href={row.url} rel="noopener">source</a>
+                              <span class="meta">
+                                {row.note}
+                                {row.links?.map((l, i) => (
+                                  <>
+                                    {i > 0 && " · "}
+                                    <a href={l.url} rel="noopener nofollow">{l.label}</a>
+                                  </>
+                                ))}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            ))}
+          </section>
+
           <section aria-labelledby="ledger">
             <div class="section-head">
               <h2 id="ledger">This server's ledger</h2>
@@ -632,6 +715,29 @@ const classes = [
     max-width: 24rem;
     overflow-wrap: anywhere;
   }
+  .declares__lede,
+  .declares__missing {
+    color: var(--ink-2);
+    font-size: var(--small);
+  }
+  .declares__lede {
+    margin-bottom: var(--space-5);
+  }
+  .party h3 {
+    overflow-wrap: anywhere;
+  }
+  .declares .meta :global(.citation) {
+    font-size: inherit;
+  }
+  /* the same columns in every table of the section */
+  .declares .declares__answer {
+    width: 7rem;
+    min-width: 0;
+    white-space: nowrap;
+  }
+  .declares .evidence {
+    width: 20rem;
+  }
   .history {
     margin-top: var(--space-2);
     font-size: var(--tiny);
@@ -643,6 +749,12 @@ const classes = [
   .history ol {
     padding-left: 1.2em;
     margin: var(--space-2) 0 0;
+  }
+  /* on a phone the answer stays in view beside the fact; only the evidence scrolls */
+  @media (max-width: 40rem) {
+    .declares th[scope="row"] {
+      min-width: 12.5rem;
+    }
   }
   @media (max-width: 56rem) {
     .profile {

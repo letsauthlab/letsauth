@@ -1,16 +1,19 @@
-import type { AccessClass, AuthClass, Server } from "../schema";
+import type { AccessClass, AuthClass, Server, Surface } from "../schema";
 
 /**
  * The two classes a server carries as a whole (009): who can connect (`access`) and how the
- * endpoint authenticates clients (`auth`). Both are evidenced statements on the server file. A
- * server without one is `unknown` and *derived*, like a matrix cell without an observation: the
- * pages draw it faint and never read silence as a verdict.
+ * endpoint authenticates clients (`auth`). Both are evidenced statements on the server file. Where
+ * the file states no `auth`, or says `unknown`, the newest surface record says what the scan saw
+ * (022). A server without either is `unknown` and *derived*, like a matrix cell without an
+ * observation: the pages draw it faint and never read silence as a verdict.
  */
 
 export interface ClassView<T extends string> {
   value: T;
-  /** True when the server file carries no statement and `unknown` was derived. */
+  /** True when nothing says anything about it and `unknown` was derived. */
   derived: boolean;
+  /** Set when the value is what the scan saw, not a statement on the server file. */
+  seen?: Surface;
 }
 
 export function accessOf(server: Pick<Server, "access">): ClassView<AccessClass> {
@@ -19,10 +22,14 @@ export function accessOf(server: Pick<Server, "access">): ClassView<AccessClass>
     : { value: "unknown", derived: true };
 }
 
-export function authOf(server: Pick<Server, "auth">): ClassView<AuthClass> {
-  return server.auth
-    ? { value: server.auth.class, derived: false }
-    : { value: "unknown", derived: true };
+/** `surface` is the server's newest record (`newestSurface`); without it, only the file counts. */
+export function authOf(server: Pick<Server, "auth">, surface?: Surface): ClassView<AuthClass> {
+  const stated = server.auth?.class;
+  if (stated && stated !== "unknown") return { value: stated, derived: false };
+  // a scan that cannot tell adds nothing to a person who said so and why
+  if (surface && !(stated && surface.auth.class === "unknown"))
+    return { value: surface.auth.class, derived: false, seen: surface };
+  return { value: "unknown", derived: stated === undefined };
 }
 
 export const ACCESS_ORDER: AccessClass[] = ["public", "closed", "unknown"];
@@ -60,13 +67,10 @@ export const AUTH_DESCRIPTION: Record<AuthClass, string> = {
 
 /**
  * True when the server's auth class says there is no OAuth authorization to judge: the scanner
- * does not scan it and the scan summary reads "No OAuth". An `unknown` class is scanned like OAuth, so
- * the scan can say what the endpoint's challenge suggests.
+ * records what it declares but no status (022), and the scan summary reads "No OAuth".
  */
-export function hasNoOAuth(server: Pick<Server, "auth">): boolean {
-  const auth = authOf(server).value;
-  return auth === "api-key" || auth === "none";
-}
+export const isNoOAuth = (auth: AuthClass): auth is "api-key" | "none" =>
+  auth === "api-key" || auth === "none";
 
 /** Counts per class over the listed servers, in class order, for the atlas head and legends. */
 export function countBy<T extends string>(

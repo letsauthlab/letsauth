@@ -28,7 +28,7 @@ set.
 | `pnpm preview` | Serves `dist/` the way the CDN will. |
 | `pnpm validate:data` | Schema and cross-reference checks over `data/`. Run after every data edit; prints `path[index].field: message`. |
 | `pnpm observe <server> <feature> <status> --by <handle> --evidence <url or note>` | Appends one validated `manual` (or `--method vendor-claim`) observation to `data/observations/<server>.yaml`. See [`atlas-maintenance.md`](atlas-maintenance.md#record-an-observation). |
-| `pnpm check:append-only [ref]` | Fails if an existing observation entry was edited or removed, compared with `origin/main` or the ref given. |
+| `pnpm check:append-only [ref]` | Fails if an existing observation or surface record was edited or removed, compared with `origin/main` or the ref given. |
 | `pnpm lint` / `pnpm lint:fix` | Biome: lint and format. |
 | `pnpm typecheck` | `astro sync` and `tsc --noEmit`. |
 | `pnpm test` | Unit tests (Vitest) over `src/lib` and `src/scanner`. |
@@ -37,7 +37,7 @@ set.
 | `pnpm check:budgets [dir]` | Byte budgets over `dist/` (gzip level 6): CSS, JavaScript, HTML, inline SVG and preloaded fonts per page, plus each island. Run `pnpm build` first. |
 | `pnpm check:contrast [--markdown] [--hex]` | WCAG contrast of the colour pairs in `src/styles/tokens.css`, light and dark; fails under 4.5:1 for text and 3:1 for glyphs and outlines. `--markdown` prints the table in `docs/design.md`, `--hex` the sRGB value of each token. |
 | `pnpm check` | validate:data, lint, check:prose, check:contrast, typecheck, unit tests, build, check:links, check:budgets. Must pass before a push. |
-| `pnpm scan <url>\|<server-id>\|--all [--write]` | The passive scanner. The only command that contacts a third-party server; `--write` appends observations. See [`scanner.md`](scanner.md). |
+| `pnpm scan <url>\|<server-id>\|--all [--write]` | The passive scanner. The only command that contacts a third-party server; `--write` appends observations and surface records. See [`scanner.md`](scanner.md). |
 
 ## Tests
 
@@ -89,10 +89,13 @@ The record line under the header shows the newest observation's time on every pa
 ## Working on the scanner
 
 `pnpm scan <server-id>` prints the report for one listed server without writing anything;
-`--write` appends the observations to `data/observations/<server-id>.yaml`. The checks are in
+`--write` appends the observations to `data/observations/<server-id>.yaml` and what the server declares
+to `data/surfaces/<server-id>.yaml`. The checks are in
 `src/scanner/checks.ts`, the status table they implement in `specs/004-scanner/data-model.md`.
-Whenever a check's logic or evidence text changes, bump `SCANNER_VERSION` in
-`src/scanner/version.ts`: the next run then re-observes every cell once.
+Whenever a check's logic or evidence text changes, bump `SCANNER_VERSION` and `CHECKS_SINCE` in
+`src/scanner/version.ts`: the next run then re-observes every cell once. The fields a surface record
+keeps are in `src/schema/surface.ts`, the questions they answer in `data/facts.yaml` and
+`src/lib/facts.ts`.
 
 The scheduled job itself (`pnpm scan:nightly`) needs a GitHub token and is meant for the Scaleway
 job, not a laptop. `Dockerfile` builds its image; [`scanner.md`](scanner.md) describes the job

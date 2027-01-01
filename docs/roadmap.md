@@ -8,7 +8,7 @@ behind 022 to 026 are in [`research/2026-12-mcp-investigations.md`](research/202
 
 | # | Feature | Why this order | Status |
 |---|---|---|---|
-| 022 | **Passive signals** | Extend the scan to what it already downloads but does not record: machine access, revocation, sender-constrained tokens, every authorization server instead of the first, and the servers without auth that are skipped today. | Planned |
+| 022 | **Passive signals** | Extend the scan to what it already downloads but does not record: machine access, revocation, sender-constrained tokens, every authorization server instead of the first, and the servers without auth that are skipped today. | In progress ([spec](../specs/022-passive-signals/spec.md)): built; done once the first weekly run has recorded every listed server |
 | 023 | **Core MCP in the model** | The atlas models only MCP authorization. Add the core specification and a dated record of what a server offers (versions, capabilities, tools), so facts that are neither right nor wrong have a place. | Planned |
 | 024 | **Anonymous probe** | Ask each server, without credentials, what any client may ask: versions, capabilities, whether `tools/list` is public, tool metadata, and whether `listChanged` is honoured. Never calls a tool. Adds more servers that are open or mix open and signed-in access, since only four of today's list are. Its spec justifies the requests against constitution III. | Planned |
 | 025 | **Signed-in scan** | A contributor signs in with a test account, through CIMD where possible, DCR where not, and custom credentials where neither is offered. Shows what 28 of the listed servers hide from anonymous clients. Vendor terms are read first. | Planned |

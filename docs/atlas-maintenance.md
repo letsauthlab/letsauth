@@ -106,10 +106,11 @@ builds on, profiles or replaces, in the row of its publishing body.
   with the vendor's documentation page as evidence; `method` is `manual` when you read the page,
   `vendor-claim` when you only copied a directory's label. Correct a class in place with a newer
   `observedAt` and the page that shows the change; git keeps the history. Leave the field out
-  rather than guess: a missing class renders as a dashed "unknown" and the server is still
-  scanned. `auth: api-key` or `auth: none` takes the server out of the weekly scan and gives it
-  "No OAuth" in its scan summary; when a scan's run summary says the endpoint's answer suggests another
-  class, check the page and correct the file, not the observations.
+  rather than guess: for `auth` the site then shows what the weekly scan saw, and a missing `access`
+  renders as a dashed "unknown". State `auth` when the documentation says more than a request can show,
+  such as an API key. With `auth: api-key` or `auth: none` the scan writes no observations, only what
+  the server declares, and its summary reads "No OAuth". When a run summary says that the scan
+  contradicts the class, check the page and correct the file, not the observations.
 - `transport: stdio-only` makes every cell `not-applicable` without observations.
 - The seed list came from `jaw9c/awesome-remote-mcp-servers` (research R4). To re-seed from a
   newer copy of that list, regenerate only servers that do not yet have a file; never overwrite
@@ -147,7 +148,9 @@ then each run summary lists the cell as "held by hand" when the scan disagrees.
 ## Scanner observations
 
 The passive scanner (`docs/scanner.md`) writes observations with `observedBy: scanner@<version>`
-and `method: passive-scan`. They follow the same append-only rule as everything else.
+and `method: passive-scan`. They follow the same append-only rule as everything else. Beside them it
+writes what each server declares to `data/surfaces/<server-id>.yaml` (`docs/scanner.md` › What a server
+declares), under the same rule; nobody writes that file by hand.
 
 - Prefer `pnpm scan <server-id> --write` over a hand-written `passive-scan` entry: the evidence
   string is then reproducible by anyone who runs the same command.
@@ -155,9 +158,9 @@ and `method: passive-scan`. They follow the same append-only rule as everything 
   with the well-known URL it read) and check that the quoted field still says what the entry
   claims. `unknown` means the scanner could not read a document (timeout, 5xx, a redirect to
   another host, no JSON); it is not a verdict and never turns into `unsupported` on the pages.
-- Bump `SCANNER_VERSION` in `src/scanner/version.ts` whenever a check's logic or evidence format
-  changes. The next run then re-records every cell once, which is how the history shows which
-  scanner produced which observation.
+- Bump `SCANNER_VERSION` and `CHECKS_SINCE` in `src/scanner/version.ts` whenever a check's logic or
+  evidence format changes. The next run then re-records every cell once, which is how the history shows
+  which scanner produced which observation.
 
 ## Withdraw a server
 
