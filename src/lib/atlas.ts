@@ -101,7 +101,16 @@ export function featureInRevision(
   return feature.revisions.find((r) => r.spec === specId && r.revision === revisionId);
 }
 
-/** Column order follows the flow a client goes through: discovery first, consent last. */
+/** The spec a requirement belongs to: the atlas's own where it cites that, else the one it cites. */
+export function specOf(feature: Feature): string {
+  const cited = feature.revisions.map((r) => r.spec);
+  return cited.includes(ATLAS_SPEC) ? ATLAS_SPEC : (cited[0] ?? ATLAS_SPEC);
+}
+
+/**
+ * Column order follows the flow a client goes through: discovery first, consent last, then what the
+ * core protocol asks once it is connected (023).
+ */
 export const CATEGORY_ORDER: FeatureCategory[] = [
   "discovery",
   "registration",
@@ -111,6 +120,8 @@ export const CATEGORY_ORDER: FeatureCategory[] = [
   "session",
   "delegation",
   "consent",
+  "protocol",
+  "tools",
 ];
 
 /** Features shown as matrix columns for a revision: defined in it and not client-party. */

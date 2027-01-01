@@ -5,7 +5,14 @@ import { currentCell } from "../lib/atlas";
 import { AUTH_LABEL, authOf } from "../lib/classes";
 import type { Dataset } from "../lib/data";
 import { isScannerObservation, newestScannerObservation } from "../lib/scanner";
-import type { Observation, ObservationMethod, ObservationStatus, Server, Surface } from "../schema";
+import type {
+  MetadataSurface,
+  Observation,
+  ObservationMethod,
+  ObservationStatus,
+  Server,
+  Surface,
+} from "../schema";
 import type { Report } from "./report";
 import { unreachedHosts } from "./run";
 import { surfaceChanges } from "./surface";
@@ -140,7 +147,7 @@ export interface RunResult {
   report?: Report;
   appended: Observation[];
   /** The surface record written, and the one it follows (022). */
-  surface?: { now: Surface; last?: Surface };
+  surface?: { now: MetadataSurface; last?: MetadataSurface };
   /** Why a surface record was not written although it was not as before. */
   surfaceHeld?: string;
   /** Cells left to a newer human observation that disagrees with the scan. */

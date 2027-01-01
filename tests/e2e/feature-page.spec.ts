@@ -6,6 +6,7 @@ import {
   featureShare,
   matrixRows,
 } from "../../src/lib/atlas";
+import { resolveCitation } from "../../src/lib/citations";
 import { getDataset } from "../../src/lib/data";
 import { expectNoSeriousA11yViolations, hideNightlyData } from "./helpers";
 
@@ -20,7 +21,9 @@ test.describe("feature page (US3)", () => {
   test("cites the revision document and section (FR-005, SC-002)", async ({ page }) => {
     await page.goto(`/mcp/features/${feature.id}/`);
     const cite = page.locator('[aria-labelledby="definition"] cite a');
-    await expect(cite).toHaveAttribute("href", revision.url);
+    if (!entry) throw new Error("mcp.as.dcr is not in the current revision");
+    // the page of the specification that the section names first (023)
+    await expect(cite).toHaveAttribute("href", resolveCitation(data, entry).url);
     await expect(cite).toHaveText(entry?.section ?? "");
     await expect(page.locator('[aria-labelledby="definition"] .level')).toHaveText(
       entry?.level ?? "",
@@ -54,6 +57,18 @@ test.describe("feature page (US3)", () => {
       await expect(list).toHaveCount(names.length);
       expect(await list.allTextContents()).toEqual(names);
     }
+  });
+
+  test("a requirement of the core protocol says that the matrix does not show it (023)", async ({
+    page,
+  }) => {
+    await page.goto("/mcp/features/mcp.tools.list-changed/");
+    await expect(page.locator("[data-outside-matrix]")).toContainText("Not shown in the matrix");
+    await expect(page.locator(".crumbs")).toContainText("Model Context Protocol");
+    await expect(page.locator('[aria-labelledby="levels"] tbody tr')).toHaveCount(2);
+    await expect(page.locator('[aria-labelledby="levels"] tbody th a')).toHaveCount(0);
+    await expect(page.locator("#ledger")).toHaveCount(0);
+    await expectNoSeriousA11yViolations(page);
   });
 
   test("has no horizontal page scroll at 320px (016 WP4)", async ({ page }) => {

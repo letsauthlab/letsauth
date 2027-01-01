@@ -1,0 +1,14 @@
+id: mcp.server.discover
+name: "Answers server/discover"
+description: >
+  The server answers server/discover, in which it names the protocol revisions it speaks, its
+  capabilities and its extensions. A client can ask before anything else, and no longer needs a
+  handshake.
+category: protocol
+party: mcp-server
+observable: active
+revisions:
+  - spec: mcp
+    revision: "2026-07-28"
+    section: "Discovery"
+    level: MUST

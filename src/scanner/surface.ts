@@ -4,7 +4,7 @@ import {
   type AuthClass,
   type DocumentKind,
   declaredFields,
-  type Surface,
+  type MetadataSurface,
   type SurfaceDocument,
   surfaceSchema,
 } from "../schema";
@@ -20,7 +20,7 @@ import { OBSERVER } from "./version";
  */
 
 export interface SurfaceScan {
-  record: Surface;
+  record: MetadataSurface;
   /** The documents (`documentKey`), or `auth`, that rest on a request that failed on the way. */
   unreached: string[];
   /** Why the record cannot be written: a value the schema refuses. */
@@ -210,7 +210,7 @@ export function surfaceOf(
     observedBy: OBSERVER,
     auth: authSeen(p),
     documents,
-  } as Surface;
+  } as MetadataSurface;
   const parsed = surfaceSchema.safeParse(record);
   if (parsed.success) return { record, unreached };
   const issue = parsed.error.issues[0];
@@ -218,7 +218,7 @@ export function surfaceOf(
 }
 
 /** What a record says, without when and by whom it was seen. */
-const content = (s: Pick<Surface, "endpoint" | "auth" | "documents">): string =>
+const content = (s: Pick<MetadataSurface, "endpoint" | "auth" | "documents">): string =>
   JSON.stringify([s.endpoint, s.auth, s.documents], (_, value: unknown) =>
     isObject(value)
       ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
@@ -226,7 +226,7 @@ const content = (s: Pick<Surface, "endpoint" | "auth" | "documents">): string =>
   );
 
 export interface SurfaceDecision {
-  append?: Surface;
+  append?: MetadataSurface;
   /** Why a record that differs is not written. */
   held?: string;
 }
@@ -261,7 +261,7 @@ export function decideSurface(scan: SurfaceScan, data: Pick<Dataset, "surfaces">
 }
 
 /** What is new in a record, in words for the run summary. */
-export function surfaceChanges(last: Surface | undefined, now: Surface): string {
+export function surfaceChanges(last: MetadataSurface | undefined, now: MetadataSurface): string {
   if (!last) return "first record";
   const out: string[] = [];
   if (last.endpoint !== now.endpoint) out.push("address");

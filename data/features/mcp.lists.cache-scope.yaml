@@ -1,0 +1,14 @@
+id: mcp.lists.cache-scope
+name: "The same cache scope on every page of a list"
+description: >
+  A list that comes in several pages carries the same cacheScope on each of them, so that no part
+  of a private list ends up in a shared cache.
+category: protocol
+party: mcp-server
+observable: active
+revisions:
+  - spec: mcp
+    revision: "2026-07-28"
+    section: "Caching › Interaction with Pagination"
+    level: MUST
+    levelNote: Only for lists of more than one page

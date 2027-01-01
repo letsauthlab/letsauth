@@ -14,6 +14,16 @@
   type: builds-on
   note: Registers OAuth clients; the client metadata it defines is reused by later documents.
   source: https://www.rfc-editor.org/rfc/rfc7591
+- from: rfc7009
+  to: rfc6749
+  type: builds-on
+  note: Adds an endpoint that ends the refresh and access tokens OAuth 2.0 issues.
+  source: https://www.rfc-editor.org/rfc/rfc7009
+- from: rfc7592
+  to: rfc7591
+  type: builds-on
+  note: Manages a registration that dynamic registration created.
+  source: https://www.rfc-editor.org/rfc/rfc7592
 - from: rfc7523
   to: rfc6749
   type: builds-on
@@ -188,6 +198,11 @@
   source: https://datatracker.ietf.org/doc/draft-ietf-oauth-transaction-tokens/
 
 # --- MCP ---------------------------------------------------------------------------------------
+- from: mcp-authorization
+  to: mcp
+  type: builds-on
+  note: The part of the specification that says how a client gets access to a protected server.
+  source: https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization
 - from: mcp-authorization
   to: oauth-2-1
   type: profiles

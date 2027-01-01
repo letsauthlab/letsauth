@@ -29,6 +29,9 @@ Fulfils FR-013. Generated at build time from the same data the pages use.
   derived `unknown` and `not-applicable`); `observations` is the raw append-only history.
 - `facts` are the questions and `surfaces` the raw append-only history of what servers declare; the
   answers the server page shows are not exported, because they are worked out from the newest record.
+- `surfaces` holds both kinds of record, told apart by `method` (spec 023).
+- `features` also lists the requirements of the core protocol (spec 023). They have no `cells`; an
+  observation's `revision` is that of the specification its feature cites.
 - Withdrawn servers are omitted from `servers`, `cells`, `observations` and `surfaces`.
 - Field names and enums match `src/schema/`; the export is validated against the same schemas
   in a unit test so the file cannot drift from the model.

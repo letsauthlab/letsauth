@@ -32,9 +32,11 @@ front page and advertises the lab; keep working notes out of it.
 ## Conventions
 
 - Data is YAML under `data/`, one entity per file; observations are append-only lists per server.
-- Every feature cites a spec revision and section; the build fails on a dangling citation.
+- Every feature cites a spec revision and section; the build fails on a dangling citation. Where a
+  revision lists its `pages`, a section starts with the name of one.
 - What a server declares without a right answer is a fact (`data/facts.yaml`), worked out at build time
-  from its newest surface record (`data/surfaces/<server>.yaml`, append-only, written by the scan). A
+  from its newest surface record (`data/surfaces/<server>.yaml`, append-only, written by the scan; one
+  kind for its metadata, `passive-scan`, one for its answers over MCP, `active-scan`). A
   fact has no status and is never counted.
 - `unknown` is a real status. Never render missing data as `unsupported`.
 - Explorer scenarios live in `data/scenarios/`, one file each; every step and toggle cites a

@@ -21,6 +21,11 @@ revisions:
     status: current
     supersedes: "2025-11-25"
     url: https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization
+    pages:
+      Authorization: https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization
+      Authorization Server Discovery: https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/authorization-server-discovery
+      Client Registration: https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/client-registration
+      Security Considerations: https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations
     changes: >
       Deprecates Dynamic Client Registration in favour of Client ID Metadata Documents, requires
       RFC 9207 issuer validation on authorization responses, keys stored client credentials by

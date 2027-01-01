@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ACCESS_ORDER, AUTH_ORDER, accessOf, authOf, countBy, isNoOAuth } from "@/lib/classes";
 import { getDataset } from "@/lib/data";
-import { type Auth, type Server, type Surface, serverSchema } from "@/schema";
+import { type Auth, type MetadataSurface, type Server, serverSchema } from "@/schema";
 
 const base: Server = {
   id: "example",
@@ -38,7 +38,7 @@ describe("the class the scan saw (022)", () => {
   const saw = (cls: Auth["class"]) =>
     ({
       auth: { class: cls, evidence: "https://mcp.example.com/mcp — HTTP 401" },
-    }) as Surface;
+    }) as MetadataSurface;
 
   it("is shown where the file states none or says unknown, and is marked", () => {
     const surface = saw("oauth");

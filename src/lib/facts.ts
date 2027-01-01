@@ -1,7 +1,7 @@
-import type { Fact, Surface, SurfaceDocument } from "../schema";
+import type { Fact, McpTool, MetadataSurface, ProtocolSurface, SurfaceDocument } from "../schema";
 
 /**
- * The answers to the facts (spec 022), worked out from what a server declared. An answer is not a
+ * The answers to the facts (specs 022 and 023), worked out from what a server declared. An answer is not a
  * status: most of these fields are optional and no specification says that a server should have them.
  * A missing field is "not stated", with what the standard assumes then, where it assumes something.
  */
@@ -21,6 +21,8 @@ export function answerLabel(fact: Pick<Fact, "fields">, answer: FactAnswer): str
 
 export interface FactReading {
   answer: FactAnswer;
+  /** The answer itself where it is more than a yes: `2026-07-28`, `34 tools` (023). */
+  words?: string;
   /** What the answer rests on, in one or two short sentences. */
   note: string;
   /** Addresses the fields name, for the page to link. */
@@ -37,7 +39,7 @@ const list = (values: readonly string[]) => (values.length > 0 ? values.join(", 
 
 const ID_JAG = "urn:ietf:params:oauth:grant-profile:id-jag";
 
-/** One reader per fact in `data/facts.yaml`; a test holds the two together. */
+/** One reader per fact read from a document; a test holds them and `data/facts.yaml` together. */
 export const READERS: Record<string, (declares: never) => FactReading> = {
   "public-clients": ({ token_endpoint_auth_methods_supported: methods }: AuthorizationServer) =>
     methods
@@ -156,7 +158,9 @@ export function readFact(fact: Fact, doc: SurfaceDocument): FactReading {
 export interface FactRow extends FactReading {
   fact: Fact;
   /** Where the answer was read, or looked for. */
-  url: string;
+  url?: string;
+  /** The MCP method whose answer it was read from (023). */
+  request?: string;
 }
 
 /** What one party declares: the MCP server, or one of its authorization servers. */
@@ -172,7 +176,7 @@ export interface FactGroup {
  * The facts of a record by party, the MCP server first, then each authorization server in the order
  * the server names them. A metadata document that was not found gives one line, not a row per fact.
  */
-export function factGroups(facts: readonly Fact[], record: Surface): FactGroup[] {
+export function factGroups(facts: readonly Fact[], record: MetadataSurface): FactGroup[] {
   const rowsOf = (doc: SurfaceDocument): FactRow[] =>
     facts
       .filter((f) => f.document === doc.kind)
@@ -191,4 +195,175 @@ export function factGroups(facts: readonly Fact[], record: Surface): FactGroup[]
     else server.rows.push(...rowsOf(doc));
   }
   return groups;
+}
+
+const plural = (n: number, one: string) => `${n.toLocaleString("en")} ${one}${n === 1 ? "" : "s"}`;
+/** In decimal units, as browsers and the network panel show them. */
+const size = (bytes: number) =>
+  bytes < 1000 ? plural(bytes, "byte") : `${Math.round(bytes / 1000).toLocaleString("en")} kB`;
+const both = new Intl.ListFormat("en-GB", { type: "conjunction" });
+
+type Capabilities = NonNullable<NonNullable<ProtocolSurface["declares"]>["capabilities"]>;
+
+/** A tool that says it only reads, or that it may destroy something; else its hints are silent. */
+export function toolHint(tool: McpTool): "reads" | "may-destroy" | undefined {
+  // the specification gives destructiveHint a meaning only for a tool that is not read-only
+  if (tool.annotations?.readOnlyHint) return "reads";
+  return tool.annotations?.destructiveHint ? "may-destroy" : undefined;
+}
+
+interface McpReading extends FactReading {
+  request: string;
+}
+
+/** The request in which the server said who it is, whichever era it speaks. */
+const introduction = (record: ProtocolSurface) =>
+  record.requests.find(
+    (r) =>
+      (r.method === "server/discover" || r.method === "initialize") &&
+      r.answer.startsWith("HTTP 200"),
+  )?.method ?? "server/discover";
+
+const fromDeclared =
+  (read: (declares: NonNullable<ProtocolSurface["declares"]>) => FactReading) =>
+  (record: ProtocolSurface): McpReading | undefined =>
+    record.declares && { ...read(record.declares), request: introduction(record) };
+
+const fromCapabilities = (read: (capabilities: Capabilities) => FactReading) =>
+  fromDeclared(({ capabilities }) =>
+    capabilities
+      ? read(capabilities)
+      : { answer: "not-stated", note: "The server named no capabilities." },
+  );
+
+const fromTools =
+  (read: (tools: readonly McpTool[]) => FactReading) =>
+  (record: ProtocolSurface): McpReading | undefined =>
+    record.tools && { ...read(record.tools), request: "tools/list" };
+
+/**
+ * One reader per fact read from an answer over MCP (023). Undefined means that the answer it would
+ * be read from is not there: nobody can count the tools of a list that asks for a sign-in.
+ */
+export const MCP_READERS: Record<string, (record: ProtocolSurface) => McpReading | undefined> = {
+  "protocol-revisions": fromDeclared(({ supportedVersions: all, protocolVersion: one }) => {
+    if (all?.length)
+      return { answer: "yes", words: all[all.length - 1], note: `It speaks ${list(all)}.` };
+    return one
+      ? {
+          answer: "yes",
+          words: one,
+          note: "The server chose this one in the handshake. It may speak others.",
+        }
+      : { answer: "not-stated", note: "The server named no revision." };
+  }),
+  capabilities: fromCapabilities((c) => {
+    const names = (["tools", "resources", "prompts", "completions", "logging", "tasks"] as const)
+      .filter((name) => c[name])
+      .map(String);
+    return names.length > 0
+      ? { answer: "yes", note: `The server declares ${both.format(names)}.` }
+      : { answer: "no", words: "None", note: "The server declares no capability." };
+  }),
+  "change-notices": fromCapabilities((c) => {
+    const flags = [
+      { of: "the tools", on: c.tools?.listChanged },
+      { of: "the resources", on: c.resources?.listChanged },
+      { of: "a single resource", on: c.resources?.subscribe },
+      { of: "the prompts", on: c.prompts?.listChanged },
+    ];
+    const on = flags.filter((f) => f.on).map((f) => f.of);
+    if (on.length > 0) return { answer: "yes", note: `For ${both.format(on)}.` };
+    return flags.some((f) => f.on === false)
+      ? { answer: "no", note: "The server says that it sends none." }
+      : { answer: "not-stated", note: "The capabilities do not mention any." };
+  }),
+  extensions: fromCapabilities(({ extensions: ids }) =>
+    ids?.length
+      ? { answer: "yes", note: `${list(ids)}.` }
+      : { answer: "not-stated", note: "The capabilities name no extension." },
+  ),
+  instructions: fromDeclared(({ instructionsLength: n }) =>
+    n
+      ? { answer: "yes", words: plural(n, "character"), note: "The atlas does not copy the text." }
+      : { answer: "not-stated", note: "The server sent none." },
+  ),
+  "tools-visible": ({ lists, requests }) => {
+    const access = lists?.tools?.access;
+    if (!access) return undefined;
+    const answer = requests.find((r) => r.method === "tools/list")?.answer;
+    const request = "tools/list";
+    switch (access) {
+      case "open":
+        return { answer: "yes", words: "Yes", note: "The server lists them to anyone.", request };
+      case "empty":
+        return { answer: "no", words: "No", note: "The list is there, but it is empty.", request };
+      case "sign-in":
+        return {
+          answer: "no",
+          words: "No",
+          note: `The server asks for a sign-in: ${answer}.`,
+          request,
+        };
+      case "unknown":
+        return { answer: "not-read", note: `${answer}.`, request };
+    }
+  },
+  "tools-size": ({ lists, toolsLeftOut }) => {
+    const tools = lists?.tools;
+    if (tools?.access !== "open") return undefined;
+    const pages = tools.pages > 1 ? `, in ${tools.pages} pages` : "";
+    const left = toolsLeftOut
+      ? ` ${toolsLeftOut} left out below: the name has another form than the specification recommends, or is used twice.`
+      : "";
+    return {
+      answer: "yes",
+      words: plural(tools.count, "tool"),
+      note: `${size(tools.bytes)}${pages}.${left}`,
+      request: "tools/list",
+    };
+  },
+  "tool-hints": fromTools((tools) => {
+    const reads = tools.filter((t) => toolHint(t) === "reads").length;
+    const destroys = tools.filter((t) => toolHint(t) === "may-destroy").length;
+    const hinted = tools.filter(
+      (t) =>
+        t.annotations?.readOnlyHint !== undefined || t.annotations?.destructiveHint !== undefined,
+    ).length;
+    return hinted > 0
+      ? {
+          answer: "yes",
+          words: `${hinted} of ${tools.length}`,
+          note: `${reads} only ${reads === 1 ? "reads" : "read"}, ${destroys} may destroy something.`,
+        }
+      : { answer: "not-stated", note: "No tool has one. A client then has to expect anything." };
+  }),
+  "tool-results": fromTools((tools) => {
+    const n = tools.filter((t) => t.outputSchema).length;
+    return n > 0
+      ? { answer: "yes", words: `${n} of ${tools.length}`, note: "With an outputSchema." }
+      : { answer: "not-stated", note: "No tool has an outputSchema." };
+  }),
+};
+
+/** The facts read from what a server answered over MCP; one that cannot be read is left out. */
+export function mcpFactRows(facts: readonly Fact[], record: ProtocolSurface): FactRow[] {
+  return facts.flatMap((fact): FactRow[] => {
+    if (fact.document !== "mcp") return [];
+    const reader = MCP_READERS[fact.id];
+    if (!reader) throw new Error(`no reader for the fact "${fact.id}"`);
+    const reading = reader(record);
+    if (!reading) return [];
+    const malformed = fact.fields.filter((f) => record.malformed?.includes(f));
+    return [
+      malformed.length > 0
+        ? {
+            fact,
+            request: reading.request,
+            answer: "not-read",
+            note: `${malformed.join(", ")} is not in the form the specification gives it.`,
+          }
+        : { fact, ...reading },
+    ];
+  });
 }

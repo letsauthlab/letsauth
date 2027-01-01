@@ -8,6 +8,7 @@ import ScanTranscript from "@/components/ScanTranscript.astro";
 import StatusCell from "@/components/StatusCell.astro";
 import Base from "@/layouts/Base.astro";
 import {
+  ATLAS_SPEC,
   cellHistory,
   currentCell,
   currentRevision,
@@ -26,9 +27,10 @@ import {
   authOf,
 } from "@/lib/classes";
 import { getDataset } from "@/lib/data";
-import { answerLabel, type FactGroup, factGroups } from "@/lib/facts";
+import { answerLabel, type FactGroup, factGroups, mcpFactRows, toolHint } from "@/lib/facts";
 import { CATEGORY_LABEL, METHOD_LABEL, PARTY_LABEL } from "@/lib/labels";
 import { latestScan, requestLadder } from "@/lib/scanner";
+import { newestProtocolSurface } from "@/lib/surfaces";
 import { tallyLine } from "@/scanner/summary";
 import type { Server } from "@/schema";
 
@@ -56,7 +58,29 @@ for (const f of columns) {
   if (cell.status === "unknown") tally[cell.derived ? "unobserved" : "unknown"] += 1;
   else if (cell.status !== "not-applicable") tally[cell.status] += 1;
 }
-const parties = ["mcp-server", "authorization-server"] as const;
+/** The tables of requirements: one per party, and the core protocol once it was observed (023). */
+const CORE_SPEC = "mcp";
+const coreRevision = currentRevision(data, CORE_SPEC);
+const requirementTables = [
+  ...(["mcp-server", "authorization-server"] as const).map((party) => ({
+    id: `party-${party}`,
+    title: `${PARTY_LABEL[party]} features`,
+    spec: ATLAS_SPEC,
+    revision: revision.id,
+    features: columns.filter((f) => f.party === party),
+  })),
+  ...(data.observations.some((o) => o.server === server.id && o.revision.spec === CORE_SPEC)
+    ? [
+        {
+          id: "core",
+          title: `Protocol features, MCP ${coreRevision.id}`,
+          spec: CORE_SPEC,
+          revision: coreRevision.id,
+          features: matrixColumns(data, coreRevision.id, CORE_SPEC),
+        },
+      ]
+    : []),
+];
 
 const LISTED_LABEL: Record<Server["listed"], string> = {
   "opt-in": "The maintainer asked for this server to be listed.",
@@ -81,8 +105,26 @@ const ladder = requestLadder(scanView);
 const access = accessOf(server);
 const surface = scanView.surface;
 const auth = authOf(server, surface);
-const declared = surface ? factGroups(data.facts, surface) : [];
+const answers = newestProtocolSurface(data, server.id);
 const groupKey = (g: FactGroup) => g.issuer ?? "mcp-server";
+/** What it declares in its metadata (022) and, where a scan asked, what it answers over MCP (023). */
+const factSections: { id: string; title: string; groups: FactGroup[] }[] = [
+  {
+    id: "declares",
+    title: "What it declares",
+    groups: surface ? factGroups(data.facts, surface) : [],
+  },
+  ...(answers
+    ? [
+        {
+          id: "offers",
+          title: "What it offers",
+          groups: [{ rows: mcpFactRows(data.facts, answers) }],
+        },
+      ]
+    : []),
+];
+const HINT_LABEL = { reads: "only reads", "may-destroy": "may destroy" } as const;
 // facts cite several standards, so each names its own: "RFC 8414", else the standard's name
 const standardOf = (id: string) =>
   id
@@ -311,12 +353,11 @@ const classes = [
             </p>
           )}
 
-          {parties.map((party) => {
-            const features = columns.filter((f) => f.party === party);
+          {requirementTables.map(({ id, title, spec, revision, features }) => {
             return (
-              <section class="party" aria-labelledby={`party-${party}`}>
-                <h2 id={`party-${party}`}>
-                  {PARTY_LABEL[party]} features <span class="n">{features.length}</span>
+              <section class="party" aria-labelledby={id}>
+                <h2 id={id}>
+                  {title} <span class="n">{features.length}</span>
                 </h2>
                 <div class="table-wrap">
                   <table class="features">
@@ -331,9 +372,9 @@ const classes = [
                     </thead>
                     <tbody>
                       {features.map((feature) => {
-                        const cell = currentCell(data, server, feature, revision.id);
-                        const history = cellHistory(data, server.id, feature.id, revision.id);
-                        const entry = featureInRevision(feature, revision.id);
+                        const cell = currentCell(data, server, feature, revision, spec);
+                        const history = cellHistory(data, server.id, feature.id, revision, spec);
+                        const entry = featureInRevision(feature, revision, spec);
                         const obs = cell.observation;
                         return (
                           <tr id={feature.id} data-feature={feature.id} data-status={cell.status}>
@@ -414,9 +455,18 @@ const classes = [
             );
           })}
 
-          <section class="party" aria-labelledby="declares">
-            <h2 id="declares">What it declares</h2>
-            {surface ? (
+          {factSections.map(({ id, title, groups }) => (
+          <section class="party" aria-labelledby={id}>
+            <h2 id={id}>{title}</h2>
+            {id === "offers" && answers ? (
+              <p class="declares__lede">
+                What the server answers over MCP to a client without an account. It describes itself
+                here, and the scan calls none of its tools. No answer is right or wrong and none is
+                counted. Recorded on{" "}
+                <time datetime={answers.observedAt}>{answers.observedAt.slice(0, 10)}</time> by{" "}
+                {answers.observedBy}, the last time a scan saw something new.
+              </p>
+            ) : surface ? (
               <p class="declares__lede">
                 What the server's public metadata says about it. The scan copies this and does not
                 test whether it is true. No specification demands any of it, so no answer is right or
@@ -431,9 +481,19 @@ const classes = [
                 beyond the requirements, for example whether it offers refresh tokens.
               </p>
             )}
-            {declared.map((group) => (
-              <div data-declares={groupKey(group)}>
-                <h3>{group.issuer ? <>Authorization server <code>{group.issuer}</code></> : "MCP server"}</h3>
+            {groups.map((group) => (
+              <div data-declares={id === "offers" ? "answers" : groupKey(group)}>
+                {id === "declares" && (
+                  <h3>{group.issuer ? <>Authorization server <code>{group.issuer}</code></> : "MCP server"}</h3>
+                )}
+                {id === "offers" && !answers?.declares && (
+                  <p class="declares__missing">
+                    The server did not introduce itself (
+                    {answers?.requests.filter((r) => !r.method.endsWith("/list")).map((r, i) => (
+                      <>{i > 0 && ", "}<code>{r.method}</code> {r.answer}</>
+                    ))}).
+                  </p>
+                )}
                 {group.missing && (
                   <p class="declares__missing">
                     {group.issuer ? "Its metadata was not read" : "No protected resource metadata was read"}{" "}
@@ -462,11 +522,11 @@ const classes = [
                                 <Citation entry={row.fact.cites} />
                               </span>
                             </th>
-                            <td class:list={["declares__answer", { muted: row.answer === "not-stated" || row.answer === "not-read" }]}>
-                              {answerLabel(row.fact, row.answer)}
+                            <td class:list={["declares__answer", { muted: row.answer === "not-stated" || row.answer === "not-read", date: /^[\d-]+$/.test(row.words ?? "") }]}>
+                              {row.words ?? answerLabel(row.fact, row.answer)}
                             </td>
                             <td class="evidence">
-                              <a href={row.url} rel="noopener">source</a>
+                              {row.url ? <a href={row.url} rel="noopener">source</a> : <code>{row.request}</code>}
                               <span class="meta">
                                 {row.note}
                                 {row.links?.map((l, i) => (
@@ -485,7 +545,24 @@ const classes = [
                 )}
               </div>
             ))}
+            {id === "offers" && answers?.tools && (
+              <details class="tools" data-tools>
+                <summary>The {plural(answers.tools.length, "tool")} by name</summary>
+                <ul role="list">
+                  {answers.tools.map((tool) => {
+                    const hint = toolHint(tool);
+                    return (
+                      <li>
+                        <code>{tool.name}</code>
+                        {hint && <span class="tools__hint">{HINT_LABEL[hint]}</span>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </details>
+            )}
           </section>
+          ))}
 
           <section aria-labelledby="ledger">
             <div class="section-head">
@@ -735,8 +812,41 @@ const classes = [
     width: 7rem;
     min-width: 0;
   }
+  .declares .date,
+  .declares__lede time {
+    white-space: nowrap;
+  }
   .declares .evidence {
     width: 20rem;
+  }
+  .declares .evidence > code {
+    font-size: var(--tiny);
+  }
+  /* the tools by name, in as many columns as fit */
+  .tools {
+    margin-bottom: var(--space-6);
+    font-size: var(--small);
+  }
+  .tools summary {
+    cursor: pointer;
+    color: var(--signal);
+  }
+  .tools ul {
+    columns: 16rem auto;
+    column-gap: var(--space-5);
+    margin: var(--space-3) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tools li {
+    break-inside: avoid;
+    padding-block: var(--space-1);
+    overflow-wrap: anywhere;
+  }
+  .tools__hint {
+    margin-left: var(--space-2);
+    color: var(--ink-2);
+    font-size: var(--tiny);
   }
   .history {
     margin-top: var(--space-2);

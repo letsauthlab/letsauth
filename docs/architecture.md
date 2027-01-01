@@ -12,11 +12,11 @@ Every product on the site is a view on the same entities:
 | Entity | Files | What it is |
 |---|---|---|
 | Spec and revision | `data/specs/<id>.yaml` | A specification, draft or EU act with its publisher, maturity and dated revisions. Exactly one revision is `current`. |
-| Feature | `data/features/<id>.yaml` | One requirement of the MCP Authorization spec, with the level (MUST, SHOULD, MAY) it has in each revision that defines it and the section it comes from. |
+| Feature | `data/features/<id>.yaml` | One requirement of the MCP Authorization spec or of the core protocol, with the level (MUST, SHOULD, MAY) it has in each revision that defines it and the section it comes from. |
 | Server | `data/servers/<id>.yaml` | A public MCP server: URL, transport, why it is listed, what its vendor claims. |
 | Observation | `data/observations/<server>.yaml` | A dated statement that a server has a status for a feature under a revision, with a method (`manual`, `vendor-claim`, `passive-scan`, `active-scan`) and evidence. Append-only. |
 | Fact | `data/facts.yaml` | A question about a server that no specification answers with right or wrong, such as whether it offers refresh tokens, with the section that defines the field. Has no status and is never counted. |
-| Surface record | `data/surfaces/<server>.yaml` | What a server declared about itself on one day, copied from its public metadata by the scanner. The answers to the facts are worked out from the newest one. Append-only. |
+| Surface record | `data/surfaces/<server>.yaml` | What a server declared about itself on one day: one kind holds its public metadata, copied by the scanner, the other what it answered over MCP (the scan for it is spec 024). The answers to the facts are worked out from the newest of each. Append-only. |
 | Relation | `data/relations.yaml` | One edge between two specs: `builds-on`, `profiles`, `references`, `replaces`, `competes-with`, `solves-same-problem-as`. |
 | Scenario | `data/scenarios/<id>.yaml` | An explorer chain: actors, cited steps with the token each carries, and toggles that replace steps to show an attack or misconfiguration. |
 | Vulnerability | `data/vulnerabilities/<id>.yaml` | A published vulnerability or incident, written from its advisory: class, summary, dates, the features whose absence caused it and the toggle that replays it. |

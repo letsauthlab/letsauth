@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { cellHistory, currentCell, currentRevision, matrixColumns } from "../../src/lib/atlas";
 import { getDataset } from "../../src/lib/data";
-import { answerLabel, factGroups } from "../../src/lib/facts";
-import { newestSurface } from "../../src/lib/surfaces";
+import { answerLabel, factGroups, mcpFactRows } from "../../src/lib/facts";
+import { newestProtocolSurface, newestSurface } from "../../src/lib/surfaces";
 import { expectNoSeriousA11yViolations, hideNightlyData } from "./helpers";
 
 const data = getDataset();
@@ -31,6 +31,7 @@ const unclassified = data.servers.find(
 );
 // what the scanner has recorded so far decides which of these exist (022)
 const recorded = data.servers.find((s) => !s.withdrawn && newestSurface(data, s.id));
+const answering = data.servers.find((s) => !s.withdrawn && newestProtocolSurface(data, s.id));
 const unrecorded = data.servers.find((s) => !s.withdrawn && !newestSurface(data, s.id));
 const seen = data.servers.find((s) => {
   const surface = newestSurface(data, s.id);
@@ -117,11 +118,29 @@ test.describe("server page (US2)", () => {
           answerLabel(row.fact, row.answer),
         );
         await expect(line.locator(".citation a")).toHaveText(row.fact.cites.section);
-        await expect(line.locator(".evidence a").first()).toHaveAttribute("href", row.url);
+        await expect(line.locator(".evidence a").first()).toHaveAttribute("href", row.url ?? "");
       }
     }
     // a fact is not a status: the section never borrows a status form
     await expect(page.locator("[data-declares] .status")).toHaveCount(0);
+  });
+
+  test("shows what the server answers over MCP, apart from what it declares (023)", async ({
+    page,
+  }) => {
+    test.skip(!answering, "no record of an answer over MCP in the data yet");
+    if (!answering) return;
+    await page.goto(`/mcp/servers/${answering.id}/`);
+    const record = newestProtocolSurface(data, answering.id);
+    const rows = record ? mcpFactRows(data.facts, record) : [];
+    const block = page.locator('[data-declares="answers"]');
+    await expect(block.locator("tr[data-fact]")).toHaveCount(rows.length);
+    for (const row of rows)
+      await expect(block.locator(`tr[data-fact="${row.fact.id}"] .declares__answer`)).toHaveText(
+        row.words ?? answerLabel(row.fact, row.answer),
+      );
+    await expect(page.locator("[data-tools] li")).toHaveCount(record?.tools?.length ?? 0);
+    await expectNoSeriousA11yViolations(page);
   });
 
   test("says so when no scan has recorded anything yet (022)", async ({ page }) => {

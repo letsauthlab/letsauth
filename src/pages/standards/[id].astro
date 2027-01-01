@@ -108,8 +108,17 @@ const repoFile = `https://github.com/letsauthlab/letsauth/blob/main/data/specs/$
                 Features <span class="n">{defined.length}</span>
               </h2>
               <p class="note">
-                What revision <code>{current.id}</code> asks of clients and servers, as the MCP
-                auth atlas observes it, grouped by topic.
+                {spec.id === ATLAS_SPEC ? (
+                  <>
+                    What revision <code>{current.id}</code> asks of clients and servers, as the MCP
+                    auth atlas observes it, grouped by topic.
+                  </>
+                ) : (
+                  <>
+                    What revision <code>{current.id}</code> asks of a server, as far as the atlas
+                    records it. The matrix covers authorization only and does not show it.
+                  </>
+                )}
               </p>
               <p class="levels" data-levels>
                 <span class="levels__bar" aria-hidden="true">

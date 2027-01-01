@@ -66,6 +66,8 @@ export const CATEGORY_LABEL: Record<FeatureCategory, string> = {
   transport: "Transport",
   delegation: "Delegation",
   consent: "Consent",
+  protocol: "Protocol",
+  tools: "Tools",
 };
 
 export const PARTY_LABEL: Record<FeatureParty, string> = {

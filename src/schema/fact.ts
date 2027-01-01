@@ -13,6 +13,10 @@ export const documentKind = z.enum([
 ]);
 export type DocumentKind = z.infer<typeof documentKind>;
 
+/** Where a fact is read: one of those documents, or what the server answered over MCP (023). */
+export const factSource = z.enum([...documentKind.options, "mcp"]);
+export type FactSource = z.infer<typeof factSource>;
+
 /**
  * A question about a server that has an answer but no right one (022): no level, no status, never
  * counted. The answer is worked out from the newest surface record by `src/lib/facts.ts`.
@@ -22,7 +26,7 @@ export const factSchema = z.object({
   name: z.string().min(1),
   /** One sentence: what the answer means for someone who connects a client. */
   about: z.string().min(1),
-  document: documentKind,
+  document: factSource,
   /** The fields the answer is read from; empty when the document itself is the answer. */
   fields: z.array(z.string().min(1)),
   cites: citationSchema,

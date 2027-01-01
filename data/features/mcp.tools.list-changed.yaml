@@ -1,0 +1,20 @@
+id: mcp.tools.list-changed
+name: "Announces a changed tool list"
+description: >
+  A server that declares listChanged for its tools tells its clients when the list changes. Since
+  2026-07-28 a client asks for these notices with subscriptions/listen, and the server first
+  acknowledges what it will send.
+category: tools
+party: mcp-server
+observable: active
+revisions:
+  - spec: mcp
+    revision: "2025-11-25"
+    section: "Tools › List Changed Notification"
+    level: SHOULD
+    levelNote: Only for servers that declare listChanged
+  - spec: mcp
+    revision: "2026-07-28"
+    section: "Tools › List Changed Notification"
+    level: SHOULD
+    levelNote: Only for servers that declare listChanged

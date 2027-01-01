@@ -76,3 +76,58 @@
   document: ai-catalog
   fields: []
   cites: { spec: mcp-server-card, revision: draft, section: "AI Catalog › Well-Known URI" }
+# Read from what the server answers over MCP (spec 023).
+- id: protocol-revisions
+  name: Protocol revisions
+  about: Which revisions of MCP the server speaks. A client that knows none of them cannot use it.
+  document: mcp
+  fields: [supportedVersions, protocolVersion]
+  cites: { spec: mcp, revision: "2026-07-28", section: "Discovery › DiscoverResult" }
+- id: capabilities
+  name: Capabilities
+  about: Which parts of the protocol the server offers, such as tools, resources and prompts.
+  document: mcp
+  fields: [capabilities]
+  cites: { spec: mcp, revision: "2026-07-28", section: "Discovery › DiscoverResult" }
+- id: change-notices
+  name: Notices of a change
+  about: Whether a client learns that a list or a resource changed without asking again.
+  document: mcp
+  fields: [capabilities]
+  cites: { spec: mcp, revision: "2026-07-28", section: "Subscriptions" }
+- id: extensions
+  name: Extensions
+  about: Which optional additions to the protocol the server takes part in.
+  document: mcp
+  fields: [capabilities]
+  cites: { spec: mcp, revision: "2026-07-28", section: "Versioning and Compatibility › Extension Negotiation" }
+- id: instructions
+  name: Instructions for the model
+  about: Whether the server sends a text on how to use it, which many clients put before every conversation. The atlas keeps its length only.
+  document: mcp
+  fields: [instructionsLength]
+  cites: { spec: mcp, revision: "2026-07-28", section: "Discovery › DiscoverResult" }
+- id: tools-visible
+  name: Tools visible without an account
+  about: Whether anyone can see what the server offers before they sign in.
+  document: mcp
+  fields: [lists]
+  cites: { spec: mcp, revision: "2026-07-28", section: "Tools › Capabilities" }
+- id: tools-size
+  name: Size of the tool list
+  about: How many tools there are and how large the list is. A client usually gives all of it to the model.
+  document: mcp
+  fields: [lists]
+  cites: { spec: mcp, revision: "2026-07-28", section: "Tools › Listing Tools" }
+- id: tool-hints
+  name: Hints on what a tool does
+  about: How many tools say whether they only read or may destroy something. It is the vendor's own word, and clients must not trust it unless they trust the server.
+  document: mcp
+  fields: [tools]
+  cites: { spec: mcp, revision: "2026-07-28", section: "Tools › Tool" }
+- id: tool-results
+  name: Described results
+  about: How many tools say in which form they answer (outputSchema), so that a program can use the answer.
+  document: mcp
+  fields: [tools]
+  cites: { spec: mcp, revision: "2026-07-28", section: "Tools › Output Schema" }

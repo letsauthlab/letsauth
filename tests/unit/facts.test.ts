@@ -3,7 +3,7 @@ import { getDataset } from "@/lib/data";
 import { answerLabel, type FactAnswer, factGroups, READERS, readFact } from "@/lib/facts";
 import { latestScan, requestLadder } from "@/lib/scanner";
 import { newestSurface } from "@/lib/surfaces";
-import type { Surface, SurfaceDocument } from "@/schema";
+import type { MetadataSurface, SurfaceDocument } from "@/schema";
 
 const data = getDataset();
 
@@ -20,7 +20,8 @@ const answer = (
 
 describe("facts (spec 022)", () => {
   it("have exactly one reader each", () => {
-    expect(Object.keys(READERS).sort()).toEqual(data.facts.map((f) => f.id).sort());
+    const ids = data.facts.filter((f) => f.document !== "mcp").map((f) => f.id);
+    expect(Object.keys(READERS).sort()).toEqual(ids.sort());
   });
 
   it("read each answer from the fields, and a missing field as not stated", () => {
@@ -103,7 +104,10 @@ describe("facts (spec 022)", () => {
   });
 });
 
-const record = (documents: SurfaceDocument[], observedAt = "2027-01-04T02:17:00Z"): Surface => ({
+const record = (
+  documents: SurfaceDocument[],
+  observedAt = "2027-01-04T02:17:00Z",
+): MetadataSurface => ({
   server: "x",
   view: "anonymous",
   endpoint: "https://mcp.example.com/mcp",
@@ -166,7 +170,7 @@ describe("the facts of a record by party (spec 022)", () => {
   it("takes the newest record, and the later one of two with the same time", () => {
     const [a, b, c] = ["2027-01-11T02:17:00Z", "2027-01-04T02:17:00Z", "2027-01-11T02:17:00Z"].map(
       (at, i) => ({ ...record([], at), observedBy: `scanner@0.0.${i}` }),
-    ) as [Surface, Surface, Surface];
+    ) as [MetadataSurface, MetadataSurface, MetadataSurface];
     expect(newestSurface({ surfaces: [a, b] }, "x")).toBe(a);
     expect(newestSurface({ surfaces: [a, b, c] }, "x")).toBe(c);
     expect(newestSurface({ surfaces: [a] }, "y")).toBeUndefined();

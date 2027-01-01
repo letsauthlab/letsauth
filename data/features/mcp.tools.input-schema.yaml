@@ -1,0 +1,17 @@
+id: mcp.tools.input-schema
+name: "A valid input schema for every tool"
+description: >
+  Every tool describes its parameters with a valid JSON Schema object. A tool without parameters
+  has one too.
+category: tools
+party: mcp-server
+observable: active
+revisions:
+  - spec: mcp
+    revision: "2025-11-25"
+    section: "Tools › Tool"
+    level: MUST
+  - spec: mcp
+    revision: "2026-07-28"
+    section: "Tools › Tool"
+    level: MUST
