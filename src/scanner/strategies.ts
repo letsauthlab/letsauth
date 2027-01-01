@@ -16,6 +16,11 @@ import type { Probe } from "./probe";
 export interface CheckOutcome {
   status: ObservationStatus;
   evidence: string;
+  /**
+   * A request the cell rests on failed on the way (`isTransient`): it is `unknown` for that
+   * reason, or judged from the next source in line. Either way it does not show a change.
+   */
+  unreached?: true;
   /** The id of the strategy that decided; set by `firstOf`. */
   via?: string;
 }

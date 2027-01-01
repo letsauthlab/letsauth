@@ -21,10 +21,11 @@ export interface EndpointStep {
 /**
  * A definite answer that is not a challenge, or a redirect the scanner would not follow: the
  * request was routed somewhere other than the authentication step. A failure to connect, a
- * timeout, TLS or a 5xx says nothing about the method, so the ladder stops there.
+ * timeout, TLS or a 5xx says nothing about the method, so the ladder stops there. It also stops
+ * where robots.txt keeps the scanner from following: the endpoint is behind that redirect (028).
  */
 export function routedElsewhere(answer: FetchResult | undefined): boolean {
-  if (!answer) return false;
+  if (!answer || answer.withheld) return false;
   return answer.kind === "absent" || answer.error === "redirect";
 }
 
@@ -45,8 +46,11 @@ export const ENDPOINT_LADDER: readonly EndpointStep[] = [
   },
 ];
 
-/** The most requests one scan can make: PRM (2), the endpoint ladder, the pointer (1), the AS (3). */
-export const MAX_REQUESTS = 2 + ENDPOINT_LADDER.length + 1 + 3;
+/**
+ * The most requests one scan can make: PRM (2), the endpoint ladder, the pointer (1), the AS (3),
+ * and one robots.txt for each host those can be on: the server's, the pointer's, the AS's (028).
+ */
+export const MAX_REQUESTS = 2 + ENDPOINT_LADDER.length + 1 + 3 + 3;
 
 /**
  * A note for the maintainer when the listed URL itself looks wrong: every step of the ladder got

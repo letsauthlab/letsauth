@@ -1,8 +1,12 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { getDataset } from "../../src/lib/data";
 import { requestLadder, scannerIndex, unscannedFeatures } from "../../src/lib/scanner";
 import { SUMMARY_RULE } from "../../src/scanner/summary";
-import { expectEndStateUnderReducedMotion, expectNoSeriousA11yViolations } from "./helpers";
+import {
+  expectEndStateUnderReducedMotion,
+  expectNoSeriousA11yViolations,
+  hideNightlyData,
+} from "./helpers";
 
 const data = getDataset();
 const views = scannerIndex(data);
@@ -10,19 +14,6 @@ const scanned = views.find((v) => v.scanned);
 const unscanned = views.find((v) => !v.scanned);
 const first = views[0];
 if (!first) throw new Error("the seed data needs at least one listed server");
-
-/**
- * Screenshots guard the design, not the nightly data: blank what each scanner pull request
- * changes (counts, dates, statuses) so those pull requests do not need new baselines.
- */
-async function hideNightlyData(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    for (const el of document.querySelectorAll<HTMLElement>("[data-nightly]")) {
-      el.textContent = "0";
-      el.classList.remove("muted");
-    }
-  });
-}
 
 test.describe("scanner index (US2)", () => {
   test("has no list of its own and points at the atlas where the results show (FR-010)", async ({
@@ -83,8 +74,15 @@ test.describe("scanner index (US2)", () => {
   test("shows the request ladder of one scan, in order", async ({ page }) => {
     await page.goto("/mcp/scanner/");
     const lines = page.locator(".how .transcript > li");
-    await expect(lines.first()).toContainText("/.well-known/oauth-protected-resource/mcp");
+    await expect(lines.first()).toContainText("https://mcp.example.com/robots.txt");
+    await expect(lines.nth(1)).toContainText("/.well-known/oauth-protected-resource/mcp");
     await expect(lines.filter({ hasText: "POST" })).toHaveCount(1);
+  });
+
+  test("tells an operator how to opt out in robots.txt (028)", async ({ page }) => {
+    await page.goto("/mcp/scanner/");
+    const rule = page.locator("pre", { hasText: "User-agent:" });
+    await expect(rule).toHaveText("User-agent: letsauth-scanner\nDisallow: /");
   });
 
   test("lists every requirement the scanner does not check", async ({ page }) => {

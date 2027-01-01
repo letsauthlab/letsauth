@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { cellKey, currentRevision, matrixFor } from "../../src/lib/atlas";
 import { changesByDay, statusChanges } from "../../src/lib/changes";
 import { getDataset } from "../../src/lib/data";
-import { expectNoSeriousA11yViolations } from "./helpers";
+import { expectNoSeriousA11yViolations, hideNightlyData } from "./helpers";
 
 const data = getDataset();
 const revision = currentRevision(data);
@@ -24,7 +24,11 @@ test.describe("ledger page (019)", () => {
 
   test("puts the evidence and the earlier observations beside a line", async ({ page }) => {
     await page.goto("/ledger/");
-    const line = page.locator("li.change").first();
+    // the newest line may fold several cells of one server; take the newest that shows one change
+    const line = page
+      .locator("li.change")
+      .filter({ has: page.locator("summary", { hasText: "earlier observation" }) })
+      .first();
     await expect(line.locator(".change__evidence")).toContainText("observed");
     const earlier = line.locator(".change__evidence details");
     await expect(earlier.locator("summary")).toContainText("earlier observation");
@@ -72,6 +76,11 @@ test.describe("ledger page (019)", () => {
   test("has no serious accessibility violations and looks right", async ({ page }) => {
     await page.goto("/ledger/");
     await expectNoSeriousA11yViolations(page);
+    // the oldest day stands for the ledger: an append-only record never changes it
+    await page.locator(".ledger__day:not(:last-child)").evaluateAll((days) => {
+      for (const day of days) day.remove();
+    });
+    await hideNightlyData(page);
     await expect(page).toHaveScreenshot("ledger.png", { fullPage: false });
   });
 });

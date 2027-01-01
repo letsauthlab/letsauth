@@ -7,7 +7,7 @@ import { passiveChecks, scannerFacts, scannerIndex, unscannedFeatures } from "@/
 import { MAX_REQUESTS } from "@/scanner/discovery";
 import { SUMMARY_RULE } from "@/scanner/summary";
 import { wellKnownAsUrls, wellKnownPrmUrls } from "@/scanner/urls";
-import { USER_AGENT } from "@/scanner/version";
+import { SCANNER_NAME, USER_AGENT } from "@/scanner/version";
 
 const data = getDataset();
 const revision = currentRevision(data);
@@ -25,6 +25,11 @@ const example = {
 };
 const [prmPath, prmRoot] = wellKnownPrmUrls(example.server);
 const ladder = [
+  {
+    method: "GET",
+    url: `${new URL(example.server).origin}/robots.txt`,
+    note: "read first on every host below; what a rule that names the scanner disallows is not requested",
+  },
   { method: "GET", url: prmPath, note: "protected resource metadata (RFC 9728), path-aware" },
   { method: "GET", url: prmRoot, note: "if nothing there: the same at the root" },
   {
@@ -108,8 +113,9 @@ const ladder = [
         </ol>
       </div>
       <p class="how__after">
-        At most {MAX_REQUESTS} requests over HTTPS, no credentials, no body sent, redirects
-        followed only on the same host. It identifies itself as <code>{USER_AGENT}</code>. The
+        At most {MAX_REQUESTS} requests over HTTPS, one <code>robots.txt</code> per host included,
+        no credentials, no body sent, redirects followed only on the same host (those of
+        a <code>robots.txt</code> may lead elsewhere). It identifies itself as <code>{USER_AGENT}</code>. The
         challenge is the only thing read from the endpoint, and it is what every anonymous client
         receives; that is why it still counts as a passive scan (<a
           href={`${repo}/blob/main/specs/008-discovery-challenge/spec.md`}
@@ -124,8 +130,8 @@ const ladder = [
             <strong>Supported</strong> and <strong>unsupported</strong> are written only when a
             document was fetched and the deciding field is present or absent.{" "}
             <strong>Unknown</strong> means the scanner could not tell: the document could not be
-            fetched, no authorization server was named, or nothing was advertised to judge. A
-            fetch failure is never written as a failure of the server.
+            fetched, the operator asked the scanner in <code>robots.txt</code> to stay away, no
+            authorization server was named, or nothing was advertised to judge. None of these is written as a failure of the server.
           </p>
           <p>
             A requirement a server can announce in more than one place is read from each in turn,
@@ -199,8 +205,18 @@ pnpm scan notion --write                # append what the nightly rule would</co
         </ul>
         <h3 id="opt-out">Opting out</h3>
         <p>
-          If you run a listed server and do not want it scanned,{" "}
-          <a href={issue} rel="noopener">withdraw it</a> from the atlas; a withdrawn server is never
+          If you run a listed server and do not want it scanned, say so in its{" "}
+          <code>robots.txt</code>. The scanner follows every rule that names it:
+        </p>
+        <pre tabindex="0"><code>{`User-agent: ${SCANNER_NAME}\nDisallow: /`}</code></pre>
+        <p>
+          From the next scan on it requests nothing else from that host, and the cells it can no
+          longer check read unknown. A rule for <code>*</code> does not stop it, although{" "}
+          <a href="https://www.rfc-editor.org/rfc/rfc9309#section-2.2.1" rel="noopener">RFC 9309</a>{" "}
+          asks that of crawlers (<a
+            href={`${repo}/blob/main/specs/028-robots-txt/spec.md`}
+            rel="noopener">why</a>). To leave the atlas as well,{" "}
+          <a href={issue} rel="noopener">withdraw the server</a>; a withdrawn server is never
           contacted again. The scanner only reads what a server publishes for every client: its
           metadata documents and the challenge it sends to anyone without a token.
         </p>

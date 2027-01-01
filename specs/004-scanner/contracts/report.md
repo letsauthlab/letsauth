@@ -17,7 +17,10 @@ the site. Produced by `scan()` in `src/scanner/` and, for recorded reports, by `
   },
   "revision": { "spec": "mcp-authorization", "revision": "2026-07-28" },
   "method": "passive-scan",
-  "requests": [                            // every request the scanner made, in order
+  "requests": [                            // every request the scanner made, in order; "withheld":
+                                           // true where robots.txt kept back the URL (status null,
+                                           // nothing sent) or its redirect target, rule in "detail"
+    { "url": "https://mcp.example.com/robots.txt", "status": 404, "ok": false },
     { "url": "https://mcp.example.com/.well-known/oauth-protected-resource/mcp",
       "status": 200, "ok": true, "contentType": "application/json" },
     { "url": "https://auth.example.com/.well-known/oauth-authorization-server",

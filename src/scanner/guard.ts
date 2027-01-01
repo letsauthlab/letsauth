@@ -9,9 +9,18 @@ import { isIP } from "node:net";
  * network.
  */
 
+/**
+ * The longest URL the scanner opens. Issuers, pointers and redirect targets come from the servers;
+ * no real one is near this, and matching robots.txt rules costs time for every character (028).
+ */
+export const MAX_URL = 2_048;
+
 export type Resolver = (hostname: string) => Promise<string[]>;
 
-export type GuardResult = { ok: true; url: string } | { ok: false; reason: string };
+export type GuardResult =
+  | { ok: true; url: string }
+  /** `unresolved`: DNS gave no address, a failure to reach the host rather than a rule against it. */
+  | { ok: false; reason: string; unresolved?: true };
 
 export const defaultResolver: Resolver = async (hostname) => {
   const found = await dns.lookup(hostname, { all: true, verbatim: true });
@@ -112,6 +121,8 @@ export async function guardUrl(
   input: string,
   resolve: Resolver = defaultResolver,
 ): Promise<GuardResult> {
+  if (input.length > MAX_URL)
+    return { ok: false, reason: `the URL is longer than ${MAX_URL} characters` };
   let url: URL;
   try {
     url = new URL(input.trim());
@@ -132,9 +143,10 @@ export async function guardUrl(
   try {
     addresses = await resolve(host);
   } catch {
-    return { ok: false, reason: `"${host}" does not resolve` };
+    return { ok: false, reason: `"${host}" does not resolve`, unresolved: true };
   }
-  if (addresses.length === 0) return { ok: false, reason: `"${host}" does not resolve` };
+  if (addresses.length === 0)
+    return { ok: false, reason: `"${host}" does not resolve`, unresolved: true };
   const hidden = addresses.find((a) => !isPublicAddress(a));
   if (hidden) return { ok: false, reason: `"${host}" resolves to a non-public address` };
   url.hash = "";

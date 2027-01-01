@@ -1,7 +1,16 @@
 import { type Challenge, parseChallenge } from "./challenge";
 import { ENDPOINT_LADDER, endpointNote } from "./discovery";
-import type { FetchError, Fetcher, FetchMethod, FetchResult } from "./fetch";
+import {
+  type FetchError,
+  type Fetcher,
+  type FetchMethod,
+  type FetchMode,
+  type FetchResult,
+  isTransient,
+  methodOf,
+} from "./fetch";
 import type { Guard } from "./guard";
+import { type Robots, readRobots } from "./robots";
 import { wellKnownAsUrls, wellKnownPrmUrls } from "./urls";
 
 /**
@@ -10,6 +19,9 @@ import { wellKnownAsUrls, wellKnownPrmUrls } from "./urls";
  * asked in the ladder `discovery.ts` declares (010); when no well-known document exists, the
  * document the challenge points at; then the first authorization server's metadata at its three
  * locations. Records every request. Judges nothing; the checks do that.
+ *
+ * Every request goes through `ask`, which reads the host's robots.txt first and sends nothing the
+ * file disallows (028).
  */
 
 export interface RequestRecord {
@@ -17,11 +29,13 @@ export interface RequestRecord {
   /** Absent means GET. */
   method?: FetchMethod;
   status: number | null;
-  /** True when a JSON object was fetched. */
+  /** True when a document was fetched: a JSON object, or a robots.txt. */
   ok: boolean;
   contentType?: string;
   error?: FetchError;
   detail?: string;
+  /** True when robots.txt kept back this URL, or the target of its redirect (028). */
+  withheld?: true;
 }
 
 export type Outcome = "found" | "absent" | "error";
@@ -111,19 +125,61 @@ export interface ProbeOptions {
   /** Runs on the issuer and on the challenge's pointer before they are fetched; the target is guarded by the caller. */
   guard?: Guard;
   asCache?: Map<string, AsCacheEntry>;
+  /** The robots.txt of each host, by origin: read once per round however many servers share it. */
+  robotsCache?: Map<string, Robots>;
+}
+
+/** One probe's way to the network. */
+interface Session extends ProbeOptions {
+  robotsCache: Map<string, Robots>;
+  /** The origins whose robots.txt this probe has put on record. */
+  recorded: Set<string>;
 }
 
 function toRecord(r: FetchResult): RequestRecord {
   const rec: RequestRecord = {
     url: r.url,
     status: r.status,
-    ok: r.kind === "found" && r.json !== undefined,
+    ok: r.kind === "found" && (r.json !== undefined || r.text !== undefined),
   };
   if (r.method && r.method !== "GET") rec.method = r.method;
   if (r.contentType) rec.contentType = r.contentType;
   if (r.error) rec.error = r.error;
   if (r.detail) rec.detail = r.detail;
+  if (r.withheld) rec.withheld = true;
   return rec;
+}
+
+/**
+ * The only way a probe requests anything (028): the host's robots.txt first, then the URL, if the
+ * file allows it. Both go on record; a URL that was not requested is recorded with the reason.
+ */
+async function ask(
+  url: string,
+  mode: FetchMode,
+  session: Session,
+  requests: RequestRecord[],
+): Promise<{ result: FetchResult; rec: RequestRecord }> {
+  const { origin } = new URL(url);
+  let robots = session.robotsCache.get(origin);
+  if (!robots) {
+    robots = await readRobots(origin, session.fetcher);
+    session.robotsCache.set(origin, robots);
+  }
+  if (!session.recorded.has(origin)) {
+    session.recorded.add(origin);
+    requests.push(toRecord(robots.answer));
+  }
+  const { refuse } = robots;
+  const refusal = refuse(url);
+  let result: FetchResult;
+  if (refusal) {
+    result = { url, kind: "error", status: null, ...refusal, withheld: true };
+    if (methodOf(mode) === "POST") result.method = "POST";
+  } else result = await session.fetcher(url, mode, (next) => refuse(next)?.detail);
+  const rec = toRecord(result);
+  requests.push(rec);
+  return { result, rec };
 }
 
 function stringList(value: unknown): string[] | undefined {
@@ -131,10 +187,14 @@ function stringList(value: unknown): string[] | undefined {
   return value.every((v) => typeof v === "string") ? (value as string[]) : undefined;
 }
 
-/** Tries locations in order; stops at the first JSON object. */
+/**
+ * Tries locations in order; stops at the first JSON object. It also stops at a location that
+ * robots.txt keeps it from reading: the next one is only second choice, and what it says or lacks
+ * would be judged as if the first had nothing (028).
+ */
 async function fetchFirst(
   urls: string[],
-  fetcher: Fetcher,
+  session: Session,
   requests: RequestRecord[],
   validate?: (doc: Record<string, unknown>, url: string) => string | undefined,
 ): Promise<{
@@ -147,9 +207,8 @@ async function fetchFirst(
   let sawError = false;
   let last: RequestRecord | undefined;
   for (const url of urls) {
-    const result = await fetcher(url);
-    last = toRecord(result);
-    requests.push(last);
+    const { result, rec } = await ask(url, "json", session, requests);
+    last = rec;
     if (result.kind === "found") {
       const issue = result.json && validate?.(result.json, url);
       if (!issue) return { outcome: "found", result, last, invalid };
@@ -158,6 +217,7 @@ async function fetchFirst(
       invalid ??= last;
     }
     if (result.kind === "error") sawError = true;
+    if (result.withheld) break;
   }
   return { outcome: sawError ? "error" : "absent", last, invalid };
 }
@@ -171,7 +231,7 @@ export function endpointsOf(doc: Record<string, unknown>): Record<string, string
   return out;
 }
 
-async function probeAs(issuer: string, options: ProbeOptions): Promise<AsCacheEntry> {
+async function probeAs(issuer: string, options: Session): Promise<AsCacheEntry> {
   const cached = options.asCache?.get(issuer);
   if (cached) return cached;
   const requests: RequestRecord[] = [];
@@ -183,7 +243,7 @@ async function probeAs(issuer: string, options: ProbeOptions): Promise<AsCacheEn
         url: issuer,
         status: null,
         ok: false,
-        error: "refused",
+        error: g.unresolved ? "connection" : "refused",
         detail: g.reason,
       };
       requests.push(last);
@@ -208,7 +268,7 @@ async function probeAs(issuer: string, options: ProbeOptions): Promise<AsCacheEn
     options.asCache?.set(issuer, entry);
     return entry;
   }
-  const { outcome, result, last } = await fetchFirst(urls, options.fetcher, requests);
+  const { outcome, result, last } = await fetchFirst(urls, options, requests);
   if (outcome === "found" && result?.json) {
     const doc = result.json;
     const as: AsInfo = {
@@ -232,8 +292,14 @@ async function probeAs(issuer: string, options: ProbeOptions): Promise<AsCacheEn
   return entry;
 }
 
-function refusedRecord(url: string, detail: string): RequestRecord {
-  return { url, status: null, ok: false, error: "refused", detail };
+function refusedRecord(url: string, refusal: { reason: string; unresolved?: true }): RequestRecord {
+  return {
+    url,
+    status: null,
+    ok: false,
+    error: refusal.unresolved ? "connection" : "refused",
+    detail: refusal.reason,
+  };
 }
 
 function prmInfoOf(result: FetchResult, location: PrmLocation): PrmInfo | undefined {
@@ -269,6 +335,11 @@ export function validateResource(
 
 export async function probe(target: string, options: ProbeOptions): Promise<Probe> {
   const requests: RequestRecord[] = [];
+  const session: Session = {
+    ...options,
+    robotsCache: options.robotsCache ?? new Map(),
+    recorded: new Set(),
+  };
   const out: Probe = {
     target,
     requests,
@@ -285,7 +356,7 @@ export async function probe(target: string, options: ProbeOptions): Promise<Prob
   const endpoint = new URL(target);
   endpoint.search = "";
   endpoint.hash = "";
-  const wellKnown = await fetchFirst(prmUrls, options.fetcher, requests, (doc, url) =>
+  const wellKnown = await fetchFirst(prmUrls, session, requests, (doc, url) =>
     validateResource(
       doc,
       prmUrls.length === 2 && url === prmUrls[0] ? endpoint.href : endpoint.origin,
@@ -306,10 +377,8 @@ export async function probe(target: string, options: ProbeOptions): Promise<Prob
   const answers: FetchResult[] = [];
   for (const step of ENDPOINT_LADDER) {
     if (!step.when(answers)) continue;
-    const answer = await options.fetcher(target, step.mode);
+    const { result: answer, rec } = await ask(target, step.mode, session, requests);
     answers.push(answer);
-    const rec = toRecord(answer);
-    requests.push(rec);
     out.endpointRequests.push(rec);
     out.challengeOutcome = answer.kind;
     out.challengeLast = rec;
@@ -337,16 +406,14 @@ export async function probe(target: string, options: ProbeOptions): Promise<Prob
       const g = await options.guard(pointer);
       if (!g.ok) {
         allowed = false;
-        const last = refusedRecord(pointer, g.reason);
+        const last = refusedRecord(pointer, g);
         requests.push(last);
         out.pointerOutcome = "error";
         out.pointerLast = last;
       }
     }
     if (allowed) {
-      const result = await options.fetcher(pointer, "json");
-      const last = toRecord(result);
-      requests.push(last);
+      const { result, rec: last } = await ask(pointer, "json", session, requests);
       out.pointerOutcome = result.kind;
       out.pointerLast = last;
       if (result.kind === "found" && result.json) {
@@ -364,7 +431,16 @@ export async function probe(target: string, options: ProbeOptions): Promise<Prob
     } else if (out.pointerOutcome === "error" || out.wellKnownOutcome === "error") {
       out.prmOutcome = "error";
     }
-    out.prmLast = out.pointerLast;
+    out.prmLast = out.wellKnownLast?.withheld ? out.wellKnownLast : out.pointerLast;
+  } else if (
+    !out.prm &&
+    (out.challengeLast?.withheld
+      ? !out.wellKnownLast?.withheld
+      : out.prmOutcome === "absent" && isTransient(out.challengeLast))
+  ) {
+    // the endpoint could not say where its metadata is, so nothing shows that there is none
+    out.prmOutcome = "error";
+    out.prmLast = out.challengeLast;
   }
 
   // 4. the first authorization server the PRM names
@@ -373,7 +449,7 @@ export async function probe(target: string, options: ProbeOptions): Promise<Prob
   if (first) {
     out.issuer = first;
     out.othersNotChecked = others;
-    const entry = await probeAs(first, options);
+    const entry = await probeAs(first, session);
     requests.push(...entry.requests);
     out.asOutcome = entry.outcome;
     out.asLast = entry.last;

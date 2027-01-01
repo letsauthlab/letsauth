@@ -16,34 +16,42 @@ triggered by visitors (owner decision, 2026-10-14).
 | Environment | `SCANNER_REPO` (`letsauthlab/letsauth`), `SCANNER_BASE` (`main`) |
 | Secret | Preferred: `SCANNER_APP_ID` and `SCANNER_APP_PRIVATE_KEY` of the scanner's GitHub App; each run mints an installation token valid for one hour, limited to this repository with *Contents: write* and *Pull requests: write*, and commits and pull requests carry the App's bot identity. Fallback: `SCANNER_TOKEN`, a fine-grained token with the same scope. Stored as the job's secrets, never in the image or the repository |
 
-What one run does, in order:
+What one run does, in order (as of 028; `docs/scanner.md` has the details):
 
-1. Shallow-clones the base branch of `SCANNER_REPO` with the token (sent as an `Authorization`
-   header, never placed in a remote URL) and installs dependencies.
-2. Runs `pnpm scan --all --write --summary scan-summary.md`: every listed server that is not
-   withdrawn, has an HTTP transport and is not listed as open or API-key, sequentially, at most five `GET` requests each to the
-   well-known metadata locations, the authorization server metadata cached per issuer. A server
-   that fails is recorded as `unknown` and does not stop the run.
-3. Runs `pnpm validate:data` and `pnpm check:append-only HEAD`; a failure aborts the run with
+1. Lists the open scanner pull requests (a `scanner/` branch of this repository against the base
+   branch) and merges each one that is ready, oldest first: opened by the scanner's App, only
+   appended observations, CI passed, and the agentic review or a maintainer approved the head
+   commit. The others are *stuck* (nobody objected, but it cannot merge) or *held* (a person has to
+   look, or the checks still run).
+2. Shallow-clones the base branch of `SCANNER_REPO` with the token (sent as an `Authorization`
+   header, never placed in a remote URL), installs dependencies, and lays the observations of the
+   stuck and held pull requests over the clone, so the append rule compares with them too (018).
+3. Runs `pnpm scan --all --write --summary scan-summary.md`: every listed server that is not
+   withdrawn, has an HTTP transport and is not listed as open or API-key, sequentially, with the
+   requests `docs/scanner.md` lists and no others, none that a `robots.txt` rule naming the scanner
+   disallows (028), that file cached per host and the authorization server metadata per issuer. A server where
+   a request failed on the way is scanned once more at the end. A server that fails does not stop the run, and the failure never replaces an observation the scanner has.
+4. Takes the observations of the held pull requests back out.
+5. Runs `pnpm validate:data` and `pnpm check:append-only HEAD`; a failure aborts the run with
    exit 1 and nothing is pushed.
-4. When nothing under `data/observations/` changed: logs `nothing to append`, exit 0.
-5. Otherwise commits the appended entries to a new branch `scanner/<date>-<hhmm>` (UTC, unique per
+6. When the scan appended nothing, and no stuck pull request needs replacing: logs `nothing to
+   append` or `nothing new beyond main and N open scanner pull requests`, exit 0.
+7. Otherwise commits the observations to a new branch `scanner/<date>-<hhmm>` (UTC, unique per
    run) with the summary as the commit body, pushes it without force, and opens one pull request
    `Scanner: <date> <hh:mm> UTC` against the base branch with the summary as its description and
-   the label `data`. Earlier scanner pull requests stay open (014). Exit 0.
+   the label `data`. The description names the stuck pull requests it carries, which are then
+   closed, and the held ones it was compared with.
+8. Waits up to 15 minutes, and never past minute 27 of the run, for CI and the review of that pull
+   request, and squash-merges the reviewed commit when both passed. Exit 0 whether it merged or not.
 
-Since 018, between steps 1 and 2 the run lays the observations of every open scanner pull
-request over the clone, so the append rule compares with pending evidence too, and before step 3
-it takes that overlay back out: step 4 then finds nothing when the scan saw nothing beyond `main`
-and the pending pull requests, and step 5 carries only what is new. The pull request's
-description names the pending pull requests it was compared with.
-6. The token is never part of an argument list, a remote URL, the clone's config or any printed
-   message: git reads the `Authorization` header from `GIT_CONFIG_*` environment variables, other
-   commands run without the token in their environment, child output is captured rather than
-   inherited, and everything the job writes to stdout and stderr is redacted.
+The token is never part of an argument list, a remote URL, the clone's config or any printed
+message: git reads the `Authorization` header from `GIT_CONFIG_*` environment variables, other
+commands run without the token in their environment, child output is captured rather than
+inherited, and everything the job writes to stdout and stderr is redacted.
 
-The pull request is opened with a personal token, so CI runs on it like on any other pull
-request. Nothing is merged without review.
+The pull request is opened by the scanner's own identity, so CI runs on it like on any other. Nothing
+is merged without an approving review and passing CI. With the fallback token `SCANNER_TOKEN` the
+run opens pull requests but never merges one: that token acts as a person.
 
 ## The run summary (pull request description)
 

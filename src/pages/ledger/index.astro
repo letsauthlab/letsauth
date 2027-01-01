@@ -36,15 +36,15 @@ const days = changesByDay(changes).length;
       <dl class="facts" aria-label="The ledger at a glance">
         <div>
           <dt>Status changes</dt>
-          <dd>{changes.length}</dd>
+          <dd data-nightly>{changes.length}</dd>
         </div>
         <div>
           <dt>Cells that changed</dt>
-          <dd>{cells.size}</dd>
+          <dd data-nightly>{cells.size}</dd>
         </div>
         <div>
           <dt>Days with a change</dt>
-          <dd>{days}</dd>
+          <dd data-nightly>{days}</dd>
         </div>
       </dl>
     </header>

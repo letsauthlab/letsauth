@@ -138,3 +138,23 @@
   observedAt: 2026-11-12T02:19:33Z
   observedBy: scanner@0.4.0
   evidence: https://oauth.posthog.com/.well-known/oauth-authorization-server — HTTP 200; all 8 endpoints use https
+- server: posthog
+  feature: mcp.prm.scopes-supported
+  revision:
+    spec: mcp-authorization
+    revision: 2026-07-28
+  status: supported
+  method: passive-scan
+  observedAt: 2026-12-17T02:26:29Z
+  observedBy: scanner@0.4.0
+  evidence: "https://mcp.posthog.com/.well-known/oauth-protected-resource/mcp — HTTP 200; scopes_supported: [email, file_system:write, group.ai_tools:write, group.customers:write, group.data_model:write, group.data_warehouse:write, group.developer_experience:write, group.feature_flags:write, group.llm_analytics…"
+- server: posthog
+  feature: mcp.prm.no-offline-access
+  revision:
+    spec: mcp-authorization
+    revision: 2026-07-28
+  status: supported
+  method: passive-scan
+  observedAt: 2026-12-17T02:26:29Z
+  observedBy: scanner@0.4.0
+  evidence: "https://mcp.posthog.com/.well-known/oauth-protected-resource/mcp — HTTP 200; scopes_supported without offline_access: [email, file_system:write, group.ai_tools:write, group.customers:write, group.data_model:write, group.data_warehouse:write, group.developer_experience:write, group.feature_flags:wri…"

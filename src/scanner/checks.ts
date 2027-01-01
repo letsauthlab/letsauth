@@ -1,4 +1,5 @@
 import type { Feature } from "../schema";
+import { isTransient } from "./fetch";
 import type { Probe, RequestRecord } from "./probe";
 import { type Check, type CheckOutcome, firstOf, type Strategy, strategy } from "./strategies";
 import { sameIssuer } from "./urls";
@@ -15,6 +16,7 @@ const EVIDENCE_MAX = 300;
 
 function httpWord(rec: RequestRecord | undefined): string {
   if (!rec) return "no request";
+  if (rec.withheld && rec.status === null) return `not requested (${rec.detail})`;
   if (rec.error === "refused") return `refused (${rec.detail})`;
   if (rec.status === null) return rec.error ?? "no response";
   if (rec.error === "server-error" || rec.error === "redirect" || rec.error === "too-large") {
@@ -52,16 +54,28 @@ function showSet(value: unknown): string {
   return show(value);
 }
 
+/**
+ * Marks an outcome that rests on a request that failed on the way: `unknown` for that reason, or
+ * judged from the next source in line because a better one did not answer.
+ */
+function unlessReached<T extends CheckOutcome | undefined>(
+  outcome: T,
+  requests: (RequestRecord | undefined)[],
+): T {
+  return outcome && requests.some(isTransient) ? { ...outcome, unreached: true } : outcome;
+}
+
 const recordOf = (probe: Probe, url: string | undefined) =>
   probe.requests.find((r) => r.url === url);
 
 /** The well-known requests of a probe, as words for the evidence. */
-function wellKnownTried(probe: Probe): string {
-  return probe.requests
-    .filter((r) => r.url.includes("/.well-known/oauth-protected-resource"))
+const wellKnownRequests = (probe: Probe) =>
+  probe.requests.filter((r) => r.url.includes("/.well-known/oauth-protected-resource"));
+
+const wellKnownTried = (probe: Probe) =>
+  wellKnownRequests(probe)
     .map((r) => httpWord(r))
     .join(", ");
-}
 
 /** Every request of the endpoint ladder, as words: `GET HTTP 405, POST HTTP 400`. */
 function endpointTried(probe: Probe): string {
@@ -83,14 +97,17 @@ function prmMissing(probe: Probe): CheckOutcome {
   const last = probe.prmLast;
   const url = last?.url ?? probe.target;
   if (probe.prmOutcome === "error") {
-    return {
-      status: "unknown",
-      evidence: evidence(
-        url,
-        last,
-        `could not fetch the protected resource metadata (well-known ${wellKnownTried(probe)}; ${challengeWord(probe)})`,
-      ),
-    };
+    return unlessReached(
+      {
+        status: "unknown",
+        evidence: evidence(
+          url,
+          last,
+          `could not fetch the protected resource metadata (well-known ${wellKnownTried(probe)}; ${challengeWord(probe)})`,
+        ),
+      },
+      [...wellKnownRequests(probe), ...probe.endpointRequests, probe.pointerLast],
+    );
   }
   return {
     status: "unknown",
@@ -106,46 +123,65 @@ function prmMissing(probe: Probe): CheckOutcome {
 function asMissing(probe: Probe): CheckOutcome {
   if (probe.asOutcome === "no-issuer") {
     if (probe.prm) {
-      return {
-        status: "unknown",
-        evidence: evidence(
-          probe.prm.url,
-          recordOf(probe, probe.prm.url),
-          "no authorization server named in the protected resource metadata",
-        ),
-      };
+      return unlessReached(
+        {
+          status: "unknown",
+          evidence: evidence(
+            probe.prm.url,
+            recordOf(probe, probe.prm.url),
+            "no authorization server named in the protected resource metadata",
+          ),
+        },
+        asSources(probe),
+      );
     }
     return { ...prmMissing(probe), status: "unknown" };
   }
   const last = probe.asLast;
   const url = last?.url ?? probe.issuer ?? probe.target;
   if (probe.asOutcome === "error") {
-    return {
-      status: "unknown",
-      evidence: evidence(url, last, "could not fetch the authorization server metadata"),
-    };
+    return unlessReached(
+      {
+        status: "unknown",
+        evidence: evidence(url, last, "could not fetch the authorization server metadata"),
+      },
+      asSources(probe),
+    );
   }
-  return {
-    status: "unknown",
-    evidence: evidence(
-      url,
-      last,
-      `no authorization server metadata at a well-known location (${asTried(probe)})`,
-    ),
-  };
+  return unlessReached(
+    {
+      status: "unknown",
+      evidence: evidence(
+        url,
+        last,
+        `no authorization server metadata at a well-known location (${asTried(probe)})`,
+      ),
+    },
+    asSources(probe),
+  );
 }
 
-function asTried(probe: Probe): string {
-  return probe.requests
-    .filter(
-      (r) =>
-        probe.issuer &&
-        r.url.startsWith(new URL(probe.issuer).origin) &&
-        r.url.includes("/.well-known/"),
-    )
+/**
+ * What the authorization server's cells rest on: its own locations, and the well-known ones of the
+ * resource, since another resource document may name another issuer.
+ */
+const asSources = (probe: Probe) => [...wellKnownRequests(probe), ...asRequests(probe)];
+
+function asRequests(probe: Probe): RequestRecord[] {
+  // the issuer itself is requested by nobody: a record of it is a refusal or a failed lookup
+  if (probe.asLast?.url === probe.issuer) return probe.asLast ? [probe.asLast] : [];
+  return probe.requests.filter(
+    (r) =>
+      probe.issuer &&
+      r.url.startsWith(new URL(probe.issuer).origin) &&
+      r.url.includes("/.well-known/"),
+  );
+}
+
+const asTried = (probe: Probe) =>
+  asRequests(probe)
     .map((r) => httpWord(r))
     .join(", ");
-}
 
 type Prm = NonNullable<Probe["prm"]>;
 type As = NonNullable<Probe["as"]>;
@@ -158,7 +194,12 @@ function fromPrm(
   judge: (prm: Prm, rec: RequestRecord | undefined, probe: Probe) => CheckOutcome | undefined,
 ): Strategy {
   return strategy(id, title, (probe) =>
-    probe.prm ? judge(probe.prm, recordOf(probe, probe.prm.url), probe) : undefined,
+    probe.prm
+      ? unlessReached(
+          judge(probe.prm, recordOf(probe, probe.prm.url), probe),
+          wellKnownRequests(probe),
+        )
+      : undefined,
   );
 }
 
@@ -169,7 +210,9 @@ function fromAs(
   judge: (as: As, rec: RequestRecord | undefined, probe: Probe) => CheckOutcome | undefined,
 ): Strategy {
   return strategy(id, title, (probe) =>
-    probe.as ? judge(probe.as, recordOf(probe, probe.as.url), probe) : undefined,
+    probe.as
+      ? unlessReached(judge(probe.as, recordOf(probe, probe.as.url), probe), asSources(probe))
+      : undefined,
   );
 }
 
@@ -198,11 +241,23 @@ const CHALLENGE_UNKNOWN = strategy(
   (probe) => {
     const rec = probe.challengeLast;
     const url = rec?.url ?? probe.target;
+    if (rec?.withheld) {
+      return unlessReached(
+        {
+          status: "unknown",
+          evidence: evidence(url, rec, "the challenge was not read, nothing to judge"),
+        },
+        probe.endpointRequests,
+      );
+    }
     if (probe.challengeOutcome === "error") {
-      return {
-        status: "unknown",
-        evidence: evidence(url, rec, `could not reach the endpoint (${endpointTried(probe)})`),
-      };
+      return unlessReached(
+        {
+          status: "unknown",
+          evidence: evidence(url, rec, `could not reach the endpoint (${endpointTried(probe)})`),
+        },
+        probe.endpointRequests,
+      );
     }
     return {
       status: "unknown",
@@ -241,14 +296,17 @@ export const CHECK_STRATEGIES: Record<string, readonly Strategy[]> = {
       "the protected resource metadata at the path-aware or root well-known location",
       (probe) => {
         if (probe.prm && probe.prm.location !== "challenge") {
-          return {
-            status: "supported",
-            evidence: evidence(
-              probe.prm.url,
-              recordOf(probe, probe.prm.url),
-              `found at the ${probe.prm.location} location`,
-            ),
-          };
+          return unlessReached(
+            {
+              status: "supported",
+              evidence: evidence(
+                probe.prm.url,
+                recordOf(probe, probe.prm.url),
+                `found at the ${probe.prm.location} location`,
+              ),
+            },
+            wellKnownRequests(probe),
+          );
         }
         const last = probe.wellKnownLast;
         const url = last?.url ?? probe.target;
@@ -265,14 +323,17 @@ export const CHECK_STRATEGIES: Record<string, readonly Strategy[]> = {
             evidence: evidence(url, last, `not at either well-known location (${tried})`),
           };
         }
-        return {
-          status: "unknown",
-          evidence: evidence(
-            url,
-            last,
-            "could not fetch the well-known protected resource metadata",
-          ),
-        };
+        return unlessReached(
+          {
+            status: "unknown",
+            evidence: evidence(
+              url,
+              last,
+              "could not fetch the well-known protected resource metadata",
+            ),
+          },
+          wellKnownRequests(probe),
+        );
       },
     ),
   ],
@@ -329,15 +390,21 @@ export const CHECK_STRATEGIES: Record<string, readonly Strategy[]> = {
       "prm.invalid",
       "the required resource identifier matches the discovery route",
       (probe) =>
-        !probe.prm && probe.prmInvalid
-          ? {
-              status: probe.prmOutcome === "error" ? "unknown" : "unsupported",
-              evidence: evidence(
-                probe.prmInvalid.url,
-                probe.prmInvalid,
-                probe.prmInvalid.detail ?? "invalid resource",
-              ),
-            }
+        // when robots.txt kept a better source back, the fallback says so
+        !probe.prm && probe.prmInvalid && !probe.prmLast?.withheld
+          ? unlessReached(
+              {
+                status: probe.prmOutcome === "error" ? "unknown" : "unsupported",
+                evidence: evidence(
+                  probe.prmInvalid.url,
+                  probe.prmInvalid,
+                  probe.prmInvalid.detail ?? "invalid resource",
+                ),
+              },
+              probe.prmOutcome === "error"
+                ? [...wellKnownRequests(probe), ...probe.endpointRequests, probe.pointerLast]
+                : [],
+            )
           : undefined,
     ),
     fromPrm(
@@ -397,27 +464,40 @@ export const CHECK_STRATEGIES: Record<string, readonly Strategy[]> = {
     fromChallenge(
       "challenge.scope",
       "the scope parameter of the 401 challenge, when the metadata names no scopes",
-      (c, rec) =>
-        c.scope && c.scope.length > 0
-          ? fieldOutcome(
-              c.url,
-              rec,
-              !c.scope.includes("offline_access"),
-              `WWW-Authenticate scope without offline_access: ${show(c.scope)}`,
-              `WWW-Authenticate scope includes offline_access: ${show(c.scope)}`,
+      (c, rec, probe) =>
+        // metadata that robots.txt kept back is not metadata without scopes (028)
+        c.scope && c.scope.length > 0 && (probe.prm || !probe.prmLast?.withheld)
+          ? unlessReached(
+              fieldOutcome(
+                c.url,
+                rec,
+                !c.scope.includes("offline_access"),
+                `WWW-Authenticate scope without offline_access: ${show(c.scope)}`,
+                `WWW-Authenticate scope includes offline_access: ${show(c.scope)}`,
+              ),
+              [...wellKnownRequests(probe), probe.pointerLast],
             )
           : undefined,
     ),
-    fromPrm("prm.silent", "nothing advertised anywhere", (prm, rec, probe) => ({
-      status: "unknown",
-      evidence: evidence(
-        prm.url,
-        rec,
-        probe.as?.scopesSupported?.includes("offline_access")
-          ? "scopes_supported: absent; the authorization server offers offline_access, and whether this server requests it is not advertised"
-          : "scopes_supported: absent, so no scope is advertised to judge",
+    fromPrm("prm.silent", "nothing advertised anywhere", (prm, rec, probe) =>
+      unlessReached(
+        {
+          status: "unknown",
+          evidence: evidence(
+            prm.url,
+            rec,
+            probe.challengeLast?.withheld
+              ? `scopes_supported: absent; the endpoint's challenge might name scopes and was ${httpWord(probe.challengeLast)}`
+              : probe.as?.scopesSupported?.includes("offline_access")
+                ? "scopes_supported: absent; the authorization server offers offline_access, and whether this server requests it is not advertised"
+                : "scopes_supported: absent, so no scope is advertised to judge",
+          ),
+        },
+        // the endpoint's challenge might have named the scopes, and the evidence speaks of what the
+        // authorization server offers
+        [...probe.endpointRequests, ...asRequests(probe)],
       ),
-    })),
+    ),
     PRM_UNKNOWN,
   ],
 
@@ -427,24 +507,30 @@ export const CHECK_STRATEGIES: Record<string, readonly Strategy[]> = {
       "the authorization server metadata at one of the three well-known locations",
       (probe) => {
         if (probe.as) {
-          return {
-            status: "supported",
-            evidence: evidence(
-              probe.as.url,
-              recordOf(probe, probe.as.url),
-              `issuer: ${show(probe.as.doc.issuer)}`,
-            ),
-          };
+          return unlessReached(
+            {
+              status: "supported",
+              evidence: evidence(
+                probe.as.url,
+                recordOf(probe, probe.as.url),
+                `issuer: ${show(probe.as.doc.issuer)}`,
+              ),
+            },
+            asSources(probe),
+          );
         }
         if (probe.asOutcome === "absent") {
-          return {
-            status: "unsupported",
-            evidence: evidence(
-              probe.asLast?.url ?? probe.issuer ?? probe.target,
-              probe.asLast,
-              `not at any of the three well-known locations (${asTried(probe)})`,
-            ),
-          };
+          return unlessReached(
+            {
+              status: "unsupported",
+              evidence: evidence(
+                probe.asLast?.url ?? probe.issuer ?? probe.target,
+                probe.asLast,
+                `not at any of the three well-known locations (${asTried(probe)})`,
+              ),
+            },
+            asSources(probe),
+          );
         }
         return undefined;
       },
