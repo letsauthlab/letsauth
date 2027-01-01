@@ -2,7 +2,7 @@ import { type CheckResult, passiveFeatures, REPORT_VERSION, type Report } from "
 import { NOT_SCANNED, noOAuth, type Summary, summarize } from "../scanner/summary";
 import { wellKnownPrmUrls } from "../scanner/urls";
 import { SCANNER_ID } from "../scanner/version";
-import type { Feature, FeatureRevision, Observation, Server, Surface } from "../schema";
+import type { Feature, FeatureRevision, MetadataSurface, Observation, Server } from "../schema";
 import {
   CATEGORY_ORDER,
   currentRevision,
@@ -47,7 +47,7 @@ export interface ScanView {
   scanned: boolean;
   summary: Summary;
   /** What the server declared at the newest scan that saw something new (022). */
-  surface?: Surface;
+  surface?: MetadataSurface;
 }
 
 /** True for an observation the scanner wrote (any version). */

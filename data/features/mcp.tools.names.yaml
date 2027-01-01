@@ -1,0 +1,17 @@
+id: mcp.tools.names
+name: "Tool names that clients can use"
+description: >
+  Every tool has a name of 1 to 128 letters, digits, underscores, hyphens and dots, used once on
+  the server.
+category: tools
+party: mcp-server
+observable: active
+revisions:
+  - spec: mcp
+    revision: "2025-11-25"
+    section: "Tools › Tool Names"
+    level: SHOULD
+  - spec: mcp
+    revision: "2026-07-28"
+    section: "Tools › Tool Names"
+    level: SHOULD

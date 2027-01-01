@@ -1,0 +1,15 @@
+id: mcp.tools.header-params
+name: "Valid header parameters"
+description: >
+  Where a tool names a parameter that the client repeats in an HTTP header (x-mcp-header), the
+  header name and the parameter follow the rules for it. Clients have to drop a tool that breaks
+  them.
+category: tools
+party: mcp-server
+observable: active
+revisions:
+  - spec: mcp
+    revision: "2026-07-28"
+    section: "Tools › x-mcp-header"
+    level: MUST
+    levelNote: Only for tools that use x-mcp-header

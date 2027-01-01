@@ -26,7 +26,31 @@ export function resolveRevision(data: Dataset, ref: RevisionRef): ResolvedCitati
   };
 }
 
-/** Resolves a citation (a feature's per-revision entry, or a scenario step's) with its section. */
+/** The page a section names first: `Caching` in `Caching › Cacheable Results`. */
+const pageOf = (section: string) => section.split(" › ")[0] ?? section;
+
+/**
+ * Resolves a citation (a feature's per-revision entry, or a scenario step's) with its section. Where
+ * the revision is spread over several pages (023), the address is that of the page cited.
+ */
 export function resolveCitation(data: Dataset, entry: Citation): ResolvedCitation {
-  return { ...resolveRevision(data, entry), section: entry.section };
+  const document = resolveRevision(data, entry);
+  const pages = data.specs
+    .find((s) => s.id === entry.spec)
+    ?.revisions.find((r) => r.id === entry.revision)?.pages;
+  const url = pages ? pages[pageOf(entry.section)] : document.url;
+  if (!url) throw new Error(`dangling citation: ${citationProblem(data, entry)}`);
+  return { ...document, url, section: entry.section };
+}
+
+/** What is wrong with a citation, in the validator's words, or undefined when it resolves. */
+export function citationProblem(data: Pick<Dataset, "specs">, entry: Citation): string | undefined {
+  const revision = data.specs
+    .find((s) => s.id === entry.spec)
+    ?.revisions.find((r) => r.id === entry.revision);
+  if (!revision) return `revision "${entry.spec}@${entry.revision}" does not exist`;
+  const page = pageOf(entry.section);
+  if (revision.pages && !Object.hasOwn(revision.pages, page))
+    return `"${entry.spec}@${entry.revision}" has no page "${page}" (it has ${Object.keys(revision.pages).join(", ")})`;
+  return undefined;
 }

@@ -1,0 +1,15 @@
+id: rfc7009
+name: "OAuth 2.0 Token Revocation"
+body: ietf-oauth
+family: protocol
+maturity: published
+maturityNote: "Proposed Standard"
+summary: >
+  An endpoint where a client tells the authorization server that it no longer needs a refresh or
+  access token, so that the token and the grant behind it end.
+url: https://datatracker.ietf.org/doc/rfc7009/
+revisions:
+  - id: "rfc"
+    date: 2013-08-22
+    status: current
+    url: https://www.rfc-editor.org/rfc/rfc7009

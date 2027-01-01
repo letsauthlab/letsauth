@@ -7,13 +7,16 @@ import PageBand from "@/components/PageBand.astro";
 import StatusCell from "@/components/StatusCell.astro";
 import Base from "@/layouts/Base.astro";
 import {
+  ATLAS_SPEC,
   currentCell,
   currentRevision,
   featureInRevision,
   featureShare,
+  getSpec,
   matrixRows,
   revisionHref,
   revisionsNewestFirst,
+  specOf,
 } from "@/lib/atlas";
 import { statusChanges } from "@/lib/changes";
 import { getDataset } from "@/lib/data";
@@ -29,17 +32,28 @@ export function getStaticPaths() {
 
 const { feature } = Astro.props as { feature: Feature };
 const data = getDataset();
-const revision = currentRevision(data);
-const revisions = revisionsNewestFirst(data);
-const entry = featureInRevision(feature, revision.id);
-const inMatrix = feature.party !== "client" && Boolean(entry);
-const share = inMatrix ? featureShare(data, feature.id, revision.id) : undefined;
+// a requirement of the core protocol (023) has its page, but the matrix covers authorization only
+const spec = getSpec(data, specOf(feature));
+const ofAtlas = spec.id === ATLAS_SPEC;
+const revision = currentRevision(data, spec.id);
+const revisions = revisionsNewestFirst(data, spec.id);
+const entry = featureInRevision(feature, revision.id, spec.id);
+const inMatrix = ofAtlas && feature.party !== "client" && Boolean(entry);
+const counted = inMatrix || data.observations.some((o) => o.feature === feature.id);
+const share = counted ? featureShare(data, feature.id, revision.id, spec.id) : undefined;
 const byStatus = new Map<ObservationStatus, Server[]>(STATUS_ORDER.map((s) => [s, []]));
-if (inMatrix) {
+if (counted) {
   for (const server of matrixRows(data)) {
-    byStatus.get(currentCell(data, server, feature, revision.id).status)?.push(server);
+    byStatus.get(currentCell(data, server, feature, revision.id, spec.id).status)?.push(server);
   }
 }
+const matrixHref = (id: string) => (ofAtlas ? revisionHref(data, id) : undefined);
+const trail = ofAtlas
+  ? [{ href: "/", label: "Matrix" }]
+  : [
+      { href: "/standards/", label: "Standards" },
+      { href: `/standards/${spec.id}/`, label: spec.name },
+    ];
 // this requirement's column of the ledger: its status changes among the listed servers
 const listed = new Set(inMatrix ? matrixRows(data).map((s) => s.id) : []);
 const changes = inMatrix
@@ -59,13 +73,13 @@ const supersededBy = data.features.find((f) => f.supersedes === feature.id);
 
 <Base
   title={feature.name}
-  description={`${feature.name} in the MCP Authorization specification: what it requires, which revision defines it, and which public MCP servers support it.`}
+  description={`${feature.name} in the ${spec.name} specification: what it requires, which revision defines it, and which public MCP servers support it.`}
   path={`/mcp/features/${feature.id}/`}
 >
   <PageBand>
     {inMatrix && <MatrixField slot="field" feature={feature.id} />}
     <Crumbs
-      trail={[{ href: "/", label: "Matrix" }]}
+      trail={trail}
       current={feature.name}
       note={`${PARTY_LABEL[feature.party]} / ${CATEGORY_LABEL[feature.category]}`}
     />
@@ -128,6 +142,14 @@ const supersededBy = data.features.find((f) => f.supersedes === feature.id);
             </p>
           )
         }
+        {
+          !ofAtlas && (
+            <p class="note" data-outside-matrix>
+              Not shown in the matrix, which covers authorization.
+              {!counted && " No server has been observed for it yet."}
+            </p>
+          )
+        }
       </section>
 
       <section aria-labelledby="levels">
@@ -144,11 +166,11 @@ const supersededBy = data.features.find((f) => f.supersedes === feature.id);
           <tbody>
             {
               revisions.map((r) => {
-                const e = featureInRevision(feature, r.id);
+                const e = featureInRevision(feature, r.id, spec.id);
                 return (
                   <tr>
                     <th scope="row">
-                      {revisionHref(data, r.id) ? <a href={revisionHref(data, r.id)}>{r.id}</a> : r.id}
+                      {matrixHref(r.id) ? <a href={matrixHref(r.id)}>{r.id}</a> : r.id}
                       {r.status === "current" && <span class="chip signal">current</span>}
                     </th>
                     <td>
@@ -273,6 +295,9 @@ const supersededBy = data.features.find((f) => f.supersedes === feature.id);
   .note {
     color: var(--ink-2);
     font-size: var(--small);
+  }
+  .kv + .note {
+    margin-top: var(--space-4);
   }
   .table-scroll {
     overflow-x: auto;

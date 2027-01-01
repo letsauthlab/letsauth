@@ -1,0 +1,13 @@
+id: mcp.tools.stable-order
+name: "Tools in a stable order"
+description: >
+  The server lists the same tools in the same order every time. A list that changes its order
+  looks new to a client, and to the prompt cache of the model that reads it.
+category: tools
+party: mcp-server
+observable: active
+revisions:
+  - spec: mcp
+    revision: "2026-07-28"
+    section: "Tools › Capabilities"
+    level: SHOULD

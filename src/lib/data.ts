@@ -3,15 +3,16 @@ import { basename, join, resolve } from "node:path";
 import { parse } from "yaml";
 import { type ZodType, z } from "zod";
 import {
-  declaredFields,
   type Fact,
   type Feature,
+  factFields,
   factSchema,
   featureSchema,
   isDependency,
   isSymmetric,
   type Observation,
   observationSchema,
+  type ProtocolSurface,
   type Relation,
   relationSchema,
   type Scenario,
@@ -26,6 +27,7 @@ import {
   type Vulnerability,
   vulnerabilitySchema,
 } from "../schema";
+import { citationProblem } from "./citations";
 
 export interface Dataset {
   specs: Spec[];
@@ -286,10 +288,6 @@ export function crossCheckRelations(data: Dataset): DataIssue[] {
 /** Scenario rules (data model, rule 2 and specs/003-delegation-explorer/data-model.md). */
 export function crossCheckScenarios(data: Dataset): DataIssue[] {
   const issues: DataIssue[] = [];
-  const revisionKeys = new Set<string>();
-  for (const spec of data.specs) {
-    for (const rev of spec.revisions) revisionKeys.add(`${spec.id}@${rev.id}`);
-  }
   const featureIds = new Set(data.features.map((f) => f.id));
 
   for (const scenario of data.scenarios) {
@@ -302,10 +300,8 @@ export function crossCheckScenarios(data: Dataset): DataIssue[] {
           issues.push({ path: `${at}.${end}`, message: `actor "${step[end]}" is not declared` });
         }
       }
-      const key = `${step.cites.spec}@${step.cites.revision}`;
-      if (!revisionKeys.has(key)) {
-        issues.push({ path: `${at}.cites`, message: `revision "${key}" does not exist` });
-      }
+      const problem = citationProblem(data, step.cites);
+      if (problem) issues.push({ path: `${at}.cites`, message: problem });
     };
     scenario.features.forEach((id, i) => {
       if (!featureIds.has(id)) {
@@ -317,10 +313,8 @@ export function crossCheckScenarios(data: Dataset): DataIssue[] {
     });
     scenario.toggles.forEach((toggle, j) => {
       const at = `${file}.toggles[${j}]`;
-      const key = `${toggle.cites.spec}@${toggle.cites.revision}`;
-      if (!revisionKeys.has(key)) {
-        issues.push({ path: `${at}.cites`, message: `revision "${key}" does not exist` });
-      }
+      const problem = citationProblem(data, toggle.cites);
+      if (problem) issues.push({ path: `${at}.cites`, message: problem });
       // ids over the chain this toggle produces: a replacement may reuse the replaced id only
       const chainIds = new Set<string>();
       for (const step of scenario.steps) {
@@ -391,30 +385,35 @@ export function crossCheckScenarios(data: Dataset): DataIssue[] {
   return issues;
 }
 
+/** What the record says about its lists and its requests has to agree (023). */
+function checkProtocolSurface(record: ProtocolSurface, at: string, issues: DataIssue[]): void {
+  const sent = new Set(record.requests.map((r) => r.method));
+  for (const name of Object.keys(record.lists ?? {}))
+    if (!sent.has(`${name}/list`))
+      issues.push({ path: `${at}.lists.${name}`, message: `no ${name}/list among the requests` });
+  if (record.malformed && !record.declares)
+    issues.push({ path: `${at}.malformed`, message: "needs an answer that was read" });
+}
+
 /**
  * The rules of facts and surface records (022) that an entry cannot check alone. A record is read
  * against itself, never against today's server file, so history stays valid when an address moves.
  */
 export function crossCheckSurfaces(data: Dataset): DataIssue[] {
   const issues: DataIssue[] = [];
-  const revisionKeys = new Set(
-    data.specs.flatMap((s) => s.revisions.map((rev) => `${s.id}@${rev.id}`)),
-  );
   const serverIds = new Set(data.servers.map((s) => s.id));
   const factIds = new Set<string>();
   data.facts.forEach((fact, i) => {
     const at = `data/facts.yaml[${i}]`;
     if (factIds.has(fact.id)) issues.push({ path: `${at}.id`, message: `"${fact.id}" twice` });
     factIds.add(fact.id);
-    const key = `${fact.cites.spec}@${fact.cites.revision}`;
-    if (!revisionKeys.has(key))
-      issues.push({ path: `${at}.cites`, message: `revision "${key}" does not exist` });
-    const known = Object.keys(declaredFields[fact.document].shape);
+    const problem = citationProblem(data, fact.cites);
+    if (problem) issues.push({ path: `${at}.cites`, message: problem });
     fact.fields.forEach((field, j) => {
-      if (!known.includes(field))
+      if (!factFields[fact.document].includes(field))
         issues.push({
           path: `${at}.fields[${j}]`,
-          message: `"${field}" is not recorded for a ${fact.document} document`,
+          message: `"${field}" is not recorded for ${fact.document === "mcp" ? "an answer over MCP" : `a ${fact.document} document`}`,
         });
     });
   });
@@ -422,6 +421,10 @@ export function crossCheckSurfaces(data: Dataset): DataIssue[] {
     const at = data.locations?.get(record) ?? `data/surfaces/${record.server}.yaml`;
     if (!serverIds.has(record.server))
       issues.push({ path: `${at}.server`, message: `server "${record.server}" does not exist` });
+    if (record.method === "active-scan") {
+      checkProtocolSurface(record, at, issues);
+      continue;
+    }
     const host = new URL(record.endpoint).host;
     const named = record.documents.flatMap((d) =>
       d.kind === "protected-resource" ? (d.declares?.authorization_servers ?? []) : [],
@@ -456,12 +459,9 @@ export function crossCheck(data: Dataset): DataIssue[] {
 
   for (const feature of data.features) {
     for (const [i, rev] of feature.revisions.entries()) {
-      if (!revisionKeys.has(`${rev.spec}@${rev.revision}`)) {
-        issues.push({
-          path: `data/features/${feature.id}.yaml.revisions[${i}]`,
-          message: `revision "${rev.revision}" of spec "${rev.spec}" does not exist in data/specs`,
-        });
-      }
+      const problem = citationProblem(data, rev);
+      if (problem)
+        issues.push({ path: `data/features/${feature.id}.yaml.revisions[${i}]`, message: problem });
     }
     if (feature.supersedes && !featureById.has(feature.supersedes)) {
       issues.push({

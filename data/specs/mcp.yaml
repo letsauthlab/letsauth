@@ -1,0 +1,35 @@
+id: mcp
+name: Model Context Protocol
+body: mcp
+family: protocol
+maturity: published
+maturityNote: Specification revision 2026-07-28
+summary: >
+  The protocol through which an AI application finds and uses the tools, data and prompts that a
+  server offers. It says how a client connects, what a server tells about itself and how it lists and
+  runs its tools.
+url: https://modelcontextprotocol.io/specification/
+revisions:
+  - id: "2025-11-25"
+    date: 2025-11-25
+    status: superseded
+    url: https://modelcontextprotocol.io/specification/2025-11-25
+    pages:
+      Lifecycle: https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle
+      Tools: https://modelcontextprotocol.io/specification/2025-11-25/server/tools
+  - id: "2026-07-28"
+    date: 2026-07-28
+    status: current
+    supersedes: "2025-11-25"
+    url: https://modelcontextprotocol.io/specification/2026-07-28
+    pages:
+      Caching: https://modelcontextprotocol.io/specification/2026-07-28/server/utilities/caching
+      Discovery: https://modelcontextprotocol.io/specification/2026-07-28/server/discover
+      Streamable HTTP: https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http
+      Subscriptions: https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/subscriptions
+      Tools: https://modelcontextprotocol.io/specification/2026-07-28/server/tools
+      Versioning and Compatibility: https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning
+    changes: >
+      Removes the handshake and the sessions: every request names its protocol revision, and
+      server/discover says what a server speaks and offers. Adds caching hints to every list, one
+      stream for all notices of a change, and headers that repeat parameters of a tool call.

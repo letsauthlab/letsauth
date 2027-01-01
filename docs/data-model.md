@@ -47,6 +47,7 @@ A dated version of a spec. Features and citations point at revisions, never at b
 | `date` | date | Publication date |
 | `status` | enum | `draft`, `current`, `superseded`, `withdrawn`, `final` |
 | `url` | url | Exact document for this revision |
+| `pages` | map? | For a revision spread over several pages: the address of each by name. The first part of a cited `section` (`Caching › Cacheable Results`) is then one of these names, and the citation opens that page |
 | `supersedes` | string? | Previous revision id |
 | `changes` | string? | Implementer-facing summary of what changed and what breaks |
 
@@ -60,7 +61,7 @@ Metadata Documents", "RFC 9207 `iss` validation", "Resource indicators (RFC 8707
 | `id` | string | e.g. `mcp.cimd`, `mcp.iss-validation`, `oauth.pkce-s256` |
 | `name` | string | |
 | `revisions` | list | One entry per revision that defines the feature: `{ spec, revision, section, level, levelNote? }`; `section` is the document's own heading or anchor; `level` is `MUST`, `SHOULD`, `MAY`, `DEPRECATED` or `REMOVED`. The first entry is the revision that introduced the feature. |
-| `category` | enum | `discovery`, `registration`, `authorization`, `token`, `session`, `transport`, `delegation`, `consent` |
+| `category` | enum | `discovery`, `registration`, `authorization`, `token`, `session`, `transport`, `delegation`, `consent`; for the core protocol `protocol` and `tools` |
 | `description` | string | |
 | `supersedes` | string? | Feature id this replaces (e.g. CIMD supersedes DCR as the default) |
 | `observable` | enum | `passive`, `active`, `manual`: how support can be verified |
@@ -140,28 +141,38 @@ status, and is never counted in the matrix, the ledger or a scan summary. All fa
 | `id` | string | kebab-case, e.g. `refresh-tokens` |
 | `name` | string | |
 | `about` | string | What the answer means for someone who connects a client |
-| `document` | enum | The document the answer is read from: `protected-resource` (RFC 9728), `authorization-server` (RFC 8414), `server-card`, `ai-catalog` |
+| `document` | enum | The document the answer is read from: `protected-resource` (RFC 9728), `authorization-server` (RFC 8414), `server-card`, `ai-catalog`; or `mcp`, what the server answered over the protocol |
 | `fields` | string[] | The fields it is read from, all of them kept in a surface record; empty when the document itself is the answer |
 | `cites` | Citation | The revision and section that define the fields |
 
 The answer is not stored. It is worked out from the newest surface record (`src/lib/facts.ts`) as
 *yes*, *no*, *not stated* or *not read*, so a better reading needs no new scan. Nothing a field says is
 tested, so the page words *yes* as "Declared" and *no* as "Declared as not offered"; for a document,
-which the scan looks for itself, as "Found" and "Not found".
+which the scan looks for itself, as "Found" and "Not found". An answer that is more than a yes, such as
+a revision or a number, is shown as it is.
 
 ### Surface record
 
-What a server declared about itself on one day. Append-only; the newest record per `(server, view)` is
-the current one. A new one is written only when something changed.
+What a server declared about itself on one day. Append-only. There are two kinds, told apart by `method`,
+because they come from different scans on different days: `passive-scan` holds the server's public
+metadata, `active-scan` what it answered over MCP. The newest record per `(server, view, method)` is the
+current one, so neither kind hides the other. A new one is written only when something changed.
+
+Both kinds have:
 
 | Field | Type | Notes |
 |---|---|---|
 | `server` | server id | |
 | `view` | enum | Who was asking: `anonymous`, a client without credentials |
 | `endpoint` | url | The address scanned, which is the server's `url` on that day |
-| `method` | enum | As on an observation |
+| `method` | enum | `passive-scan` or `active-scan` |
 | `observedAt` | datetime | |
 | `observedBy` | string | handle or `scanner@<version>` |
+
+The metadata (`passive-scan`) adds:
+
+| Field | Type | Notes |
+|---|---|---|
 | `auth` | object | `{ class, evidence }`: how the server signs clients in, as far as this scan can tell; `class` as on a Server |
 | `documents` | Document[] | At least one; each document the scan looked for, found or not |
 
@@ -174,8 +185,24 @@ one for each that was read. `url` is where the document was read, or the last pl
 A field that is missing is absent from the document. A field whose value has another form than the
 standard gives it is named in `malformed` and not copied.
 
-The values come from a third party and are shown as text. Descriptions and other free text are
-not recorded.
+The answers over MCP (`active-scan`) add:
+
+| Field | Type | Notes |
+|---|---|---|
+| `requests` | list | At least one `{ method, answer }`, one per MCP method sent: `tools/list`, `HTTP 401` |
+| `declares` | object? | What the server says about itself in `server/discover` or `initialize`, under the specification's names: `supportedVersions`, `protocolVersion`, `capabilities` (`tools`, `resources`, `prompts`, `completions`, `logging`, `tasks`, and the ids of its `extensions`). Of its `instructions` only the length, `instructionsLength`. Missing when it did not introduce itself |
+| `malformed` | string[]? | As on a Document |
+| `lists` | object? | `tools`, `resources` and `prompts`, each `{ access }`: `open` (with `count`, `pages` and `bytes`), `empty` (a valid list without entries), `sign-in` (401 or 403), `unknown` (anything else) |
+| `tools` | Tool[]? | The tools of an open list, sorted by name |
+| `toolsLeftOut` | number? | Tools of that list that are not in `tools`, because their name has another form than the specification recommends or is used twice |
+
+A **Tool** is `{ name, digest, title?, icons?, outputSchema?, annotations? }`. `digest` is the first 16
+hexadecimal digits of a SHA-256 over its definition and says that the tool changed. `title`, `icons` and
+`outputSchema` are `true` when the tool has one. `annotations` holds the vendor's four hints
+(`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) as sent.
+
+The values come from a third party and are shown as text. Descriptions, titles, schemas and other free
+text are not recorded.
 
 ### Scenario
 
@@ -231,8 +258,8 @@ advisory or the vendor's notice. Breach Anatomy renders one page per entry.
 ## Rules
 
 1. Ids are stable. Renaming an id is a migration with a redirect.
-2. Every `cites` or `revisions[]` reference must resolve to a revision that exists in `data/specs`.
-   The build fails otherwise. A scenario's actors, features, toggled steps and vulnerabilities
+2. Every `cites` or `revisions[]` reference must resolve to a revision that exists in `data/specs`,
+   and where that revision has `pages`, to one of them. The build fails otherwise. A scenario's actors, features, toggled steps and vulnerabilities
    must resolve the same way: a step names a declared actor, a toggle replaces a step that exists,
    and ids stay unique across the chain a toggle produces.
 3. Observations and surface records are never edited or deleted, only appended. Corrections are new
@@ -253,7 +280,10 @@ advisory or the vendor's notice. Breach Anatomy renders one page per entry.
    never a dangling link in either direction.
 9. A surface record is consistent in itself: its authorization servers are named in its resource
    metadata and were read on the issuer's host, and its Server Card and catalogue were looked for on
-   the endpoint's host. It is not compared with today's server file, whose address may have moved.
+   the endpoint's host. Its lists were asked for, and its tools are as many as its tool list counts. It
+   is not compared with today's server file, whose address may have moved.
+10. The matrix, the ledger and the scan summary cover MCP Authorization. A requirement of the core
+   protocol has its page, and a server page shows it once it was observed there.
 
 ## Examples
 
@@ -353,4 +383,22 @@ auth:
     - kind: server-card
       url: https://mcp.example.com/mcp/server-card
       answer: HTTP 404
+- server: example-mcp
+  view: anonymous
+  endpoint: https://mcp.example.com/mcp
+  method: active-scan
+  observedAt: 2027-02-01T02:17:00Z
+  observedBy: scanner@0.6.0
+  requests:
+    - { method: server/discover, answer: HTTP 200 }
+    - { method: tools/list, answer: HTTP 200 }
+  declares:
+    supportedVersions: ["2025-11-25", "2026-07-28"]
+    capabilities: { tools: { listChanged: true } }
+    instructionsLength: 840
+  lists:
+    tools: { access: open, count: 2, pages: 1, bytes: 1526 }
+  tools:
+    - { name: delete_page, digest: 0123456789abcdef, annotations: { destructiveHint: true } }
+    - { name: search, digest: fedcba9876543210, outputSchema: true, annotations: { readOnlyHint: true } }
 ```

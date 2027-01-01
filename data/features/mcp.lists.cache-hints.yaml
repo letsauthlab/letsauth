@@ -1,0 +1,14 @@
+id: mcp.lists.cache-hints
+name: "Caching hints on its lists"
+description: >
+  Every complete list, and the answer to server/discover, says how long a client may keep it
+  (ttlMs) and whether others may share it (cacheScope). Without the two, a client has to guess or
+  ask again each time.
+category: protocol
+party: mcp-server
+observable: active
+revisions:
+  - spec: mcp
+    revision: "2026-07-28"
+    section: "Caching › Cacheable Results"
+    level: MUST

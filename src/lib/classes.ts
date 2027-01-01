@@ -1,4 +1,4 @@
-import type { AccessClass, AuthClass, Server, Surface } from "../schema";
+import type { AccessClass, AuthClass, MetadataSurface, Server } from "../schema";
 
 /**
  * The two classes a server carries as a whole (009): who can connect (`access`) and how the
@@ -13,7 +13,7 @@ export interface ClassView<T extends string> {
   /** True when nothing says anything about it and `unknown` was derived. */
   derived: boolean;
   /** Set when the value is what the scan saw, not a statement on the server file. */
-  seen?: Surface;
+  seen?: MetadataSurface;
 }
 
 export function accessOf(server: Pick<Server, "access">): ClassView<AccessClass> {
@@ -23,7 +23,10 @@ export function accessOf(server: Pick<Server, "access">): ClassView<AccessClass>
 }
 
 /** `surface` is the server's newest record (`newestSurface`); without it, only the file counts. */
-export function authOf(server: Pick<Server, "auth">, surface?: Surface): ClassView<AuthClass> {
+export function authOf(
+  server: Pick<Server, "auth">,
+  surface?: MetadataSurface,
+): ClassView<AuthClass> {
   const stated = server.auth?.class;
   if (stated && stated !== "unknown") return { value: stated, derived: false };
   // a scan that cannot tell adds nothing to a person who said so and why

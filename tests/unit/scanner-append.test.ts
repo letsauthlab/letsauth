@@ -9,7 +9,7 @@ import { type Fixture, recordingFetcher } from "@/scanner/fetch";
 import { appendEntries, authNote, heldCells, summarise, toAppend } from "@/scanner/observations";
 import { type Report, scan } from "@/scanner/report";
 import { CHECKS_SINCE, checkedBefore } from "@/scanner/version";
-import { type Observation, observationFileSchema, type Surface } from "@/schema";
+import { type MetadataSurface, type Observation, observationFileSchema } from "@/schema";
 
 const base = getDataset();
 const revision = currentRevision(base).id;
@@ -252,7 +252,7 @@ describe("summarise", () => {
           server: { id: server?.id ?? "", name: server?.name ?? "", url: fixture.target },
           report: r,
           appended: r.observations.slice(0, 1),
-          surface: { now: r.surface?.record as Surface },
+          surface: { now: r.surface?.record as MetadataSurface },
           held: [
             {
               feature: "mcp.as.dcr",

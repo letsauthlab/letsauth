@@ -8,7 +8,7 @@ import { toAppend } from "@/scanner/observations";
 import { type Report, type ScanTarget, scan } from "@/scanner/report";
 import { cutShort } from "@/scanner/run";
 import { decideSurface, declared, surfaceChanges } from "@/scanner/surface";
-import { type Surface, type SurfaceDocument, surfaceSchema } from "@/schema";
+import { type MetadataSurface, metadataSurfaceSchema, type SurfaceDocument } from "@/schema";
 
 const base = getDataset();
 const listed = base.servers.find((s) => !s.withdrawn && s.transport === "streamable-http");
@@ -74,7 +74,7 @@ const run = (
     ...options,
   });
 
-const withSurfaces = (surfaces: Surface[], observations = base.observations): Dataset => ({
+const withSurfaces = (surfaces: MetadataSurface[], observations = base.observations): Dataset => ({
   ...base,
   surfaces,
   observations,
@@ -87,7 +87,7 @@ const doc = (r: Report, kind: string, issuer?: string): SurfaceDocument | undefi
 const decide = async (before: Record<string, Answer>, now: Record<string, Answer>) => {
   const first = await run(before);
   const second = await run(now, {}, { now: "2027-01-11T02:17:00Z" });
-  const record = first.surface?.record as Surface;
+  const record = first.surface?.record as MetadataSurface;
   return decideSurface(second.surface as NonNullable<Report["surface"]>, withSurfaces([record]));
 };
 
@@ -202,7 +202,7 @@ describe("the surface record of a scan (spec 022)", () => {
         fetcher: recordingFetcher(f),
       });
       expect(r.surface?.problem, name).toBeUndefined();
-      const record = surfaceSchema.parse(r.surface?.record);
+      const record = metadataSurfaceSchema.parse(r.surface?.record);
       expect(crossCheckSurfaces(withSurfaces([record])), name).toEqual([]);
     }
   });
@@ -260,7 +260,9 @@ describe("when a surface record is written (spec 022)", () => {
     };
     const { append } = await decide(twoIssuers, more);
     expect(append?.observedAt).toBe("2027-01-11T02:17:00Z");
-    expect(surfaceChanges(r.surface?.record, append as Surface)).toBe("revocation_endpoint");
+    expect(surfaceChanges(r.surface?.record, append as MetadataSurface)).toBe(
+      "revocation_endpoint",
+    );
   });
 
   it("does not take another order of a set for a change", async () => {

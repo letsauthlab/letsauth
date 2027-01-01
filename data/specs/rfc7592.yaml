@@ -1,0 +1,15 @@
+id: rfc7592
+name: "OAuth 2.0 Dynamic Client Registration Management Protocol"
+body: ietf-oauth
+family: protocol
+maturity: published
+maturityNote: "Experimental"
+summary: >
+  Lets a client that registered itself read, change and delete its registration. Not every
+  authorization server that offers dynamic registration offers this too.
+url: https://datatracker.ietf.org/doc/rfc7592/
+revisions:
+  - id: "rfc"
+    date: 2015-07-09
+    status: current
+    url: https://www.rfc-editor.org/rfc/rfc7592

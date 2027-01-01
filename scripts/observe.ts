@@ -11,7 +11,7 @@
  */
 
 import { join, resolve } from "node:path";
-import { currentRevision } from "../src/lib/atlas";
+import { currentRevision, specOf } from "../src/lib/atlas";
 import { crossCheck, loadDataset } from "../src/lib/data";
 import { appendEntries } from "../src/scanner/observations";
 import { stamp } from "../src/scanner/report";
@@ -72,7 +72,7 @@ function main(): number {
   if (!status.success) {
     throw new Error(`status must be one of ${observationStatus.options.join(", ")}`);
   }
-  const revisionId = args.revision ?? currentRevision(data).id;
+  const revisionId = args.revision ?? currentRevision(data, specOf(feature)).id;
   const cited = feature.revisions.find((r) => r.revision === revisionId);
   if (!cited) {
     throw new Error(

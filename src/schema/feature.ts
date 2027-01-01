@@ -17,6 +17,9 @@ export const featureCategory = z.enum([
   "transport",
   "delegation",
   "consent",
+  // the core protocol (023)
+  "protocol",
+  "tools",
 ]);
 export type FeatureCategory = z.infer<typeof featureCategory>;
 

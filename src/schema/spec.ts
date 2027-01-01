@@ -13,6 +13,11 @@ export const revisionSchema = z.object({
   date: isoDate,
   status: revisionStatus,
   url: httpsUrl,
+  /**
+   * For a revision spread over several pages (023): the address of each by name. The first part of
+   * a cited section (`Caching › Cacheable Results`) is then one of these names.
+   */
+  pages: z.record(z.string().min(1), httpsUrl).optional(),
   supersedes: z.string().min(1).optional(),
   changes: z.string().min(1).optional(),
 });
