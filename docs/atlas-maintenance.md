@@ -141,7 +141,8 @@ pnpm validate:data
 ```
 
 `--method` is `manual` by default, or `vendor-claim`; `--revision` defaults to the current one;
-`--at` defaults to now. Then open a pull request. A manual entry stands against the weekly
+`--at` defaults to now. Then open a pull request. For a requirement of the core protocol (`mcp.server.*`, `mcp.lists.*`,
+`mcp.tools.*`) the entry is recorded against that specification by itself. A manual entry stands against the weekly
 scanner until the scanner sees something new for that cell (`scanner.md` › Running it); until
 then each run summary lists the cell as "held by hand" when the scan disagrees.
 
