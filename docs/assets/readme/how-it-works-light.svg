@@ -19,7 +19,7 @@
   
     <rect x="48.5" y="168.5" width="369" height="91" rx="10" fill="#f9fafc" stroke="#d4d8db" stroke-width="1"/>
     <text x="66" y="198" font-family="Geist, Inter, 'SF Pro Text', 'Segoe UI', Helvetica, Arial, sans-serif" font-weight="600" font-size="17" letter-spacing="-0.3" fill="#1c2024">Observations</text>
-    <text x="66" y="224" font-family="Geist, Inter, 'SF Pro Text', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#565b62">Vendor docs read by hand, public metadata read by</text><text x="66" y="244" font-family="Geist, Inter, 'SF Pro Text', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#565b62">the nightly scanner. Dated, with evidence, append-only.</text>
+    <text x="66" y="224" font-family="Geist, Inter, 'SF Pro Text', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#565b62">Vendor docs read by hand, public metadata read by</text><text x="66" y="244" font-family="Geist, Inter, 'SF Pro Text', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#565b62">the weekly scanner. Dated, with evidence, append-only.</text>
 
   
     <rect x="492.5" y="86.5" width="289" height="127" rx="10" fill="#eef0f3" stroke="#006855" stroke-width="1.5"/>

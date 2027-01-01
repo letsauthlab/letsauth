@@ -1,0 +1,22 @@
+id: honeycomb
+name: "Honeycomb"
+url: https://mcp.honeycomb.io/mcp
+homepage: https://www.honeycomb.io
+transport: streamable-http
+listed: public-directory
+source: https://registry.modelcontextprotocol.io/v0.1/servers/io.honeycomb%2Fmcp/versions/latest
+access:
+  class: public
+  method: manual
+  evidence: "https://www.honeycomb.io/pricing — Available to all users, the free plan included; the team must have Honeycomb Intelligence enabled."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+auth:
+  class: oauth
+  method: manual
+  evidence: "https://docs.honeycomb.io/integrations/mcp/configuration-guide — OAuth in the browser is recommended; an API key is also accepted, and only a team owner can create one."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+notes: >
+  This is the server for the US region; teams in the EU region use
+  https://mcp.eu1.honeycomb.io/mcp.

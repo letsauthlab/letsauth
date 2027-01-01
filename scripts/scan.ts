@@ -5,7 +5,7 @@
  *   pnpm scan <server-id>                 report for a listed server
  *   pnpm scan --all                       every listed server with an HTTP transport whose auth
  *                                         class is OAuth or unknown (009)
- *   --write                               append the observations the nightly rule would
+ *   --write                               append the observations the scheduled run would
  *   --summary <file>                      write the run summary (Markdown) to a file
  *   --json                                print the report(s) as JSON instead of text
  *   --timeout <ms>                        per-request timeout (default 10000)

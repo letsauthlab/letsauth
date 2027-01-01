@@ -1,0 +1,19 @@
+id: mural
+name: "Mural"
+url: https://mcp-canvas.mural.co/mcp
+homepage: https://www.mural.co
+transport: streamable-http
+listed: public-directory
+source: https://registry.modelcontextprotocol.io/v0.1/servers/co.mural%2Fmural/versions/latest
+access:
+  class: public
+  method: manual
+  evidence: "https://www.mural.co/blog/get-started-with-mural-mcp-server — Available on every plan and on by default, except on Enterprise and on Business with SSO, where an admin or Mural Support enables it."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+auth:
+  class: oauth
+  method: manual
+  evidence: "https://support.mural.co/s/article/Mural-MCP-server — OAuth in the browser with a Mural sign-in and a consent screen; Mural reviews some clients before they can connect."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"

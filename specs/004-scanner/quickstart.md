@@ -15,8 +15,8 @@ How to run and validate the feature end to end. Implementation details belong in
 pnpm install
 pnpm scan https://mcp.example.com/mcp        # report in the terminal, nothing written
 pnpm scan notion                             # a listed server by id
-pnpm scan notion --write                     # append the observations the nightly rule would
-pnpm scan --all --write --summary out.md     # what the nightly job runs
+pnpm scan notion --write                     # append the observations the scheduled run would
+pnpm scan --all --write --summary out.md     # what the scheduled job runs
 SCANNER_TOKEN=… pnpm scan:nightly            # the whole nightly job (clone, scan, push, pull request)
 pnpm dev                                     # http://localhost:4321/scanner/
 ```

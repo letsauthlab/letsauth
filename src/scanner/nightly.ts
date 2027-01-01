@@ -1,6 +1,6 @@
 /**
- * The nightly run's GitHub side: open one pull request for the branch the run pushed, or update
- * the open one for that branch (merging is in merge.ts). Everything else the nightly job does
+ * The scheduled run's GitHub side: open one pull request for the branch the run pushed, or update
+ * the open one for that branch (merging is in merge.ts). Everything else the job does
  * (clone, scan, validate, commit, push) is plain git and pnpm in scripts/scan-nightly.ts; this
  * module is the part worth testing without a network, so `fetch` is injected.
  */
@@ -180,7 +180,7 @@ export function pendingNote(
 /**
  * Wraps `fetchImpl` so a request that fails before any response (a dropped connection, a reset,
  * a DNS hiccup: Node's "fetch failed") is tried again after a pause. An HTTP error status is a
- * response and is returned as is. The nightly run talks to GitHub once at the start and again
+ * response and is returned as is. The run talks to GitHub once at the start and again
  * after a scan of several minutes, long enough for an idle kept-alive connection to be dropped
  * on the way.
  */
@@ -235,7 +235,7 @@ export function redact(text: string, secrets: readonly string[]): string {
   return out;
 }
 
-/** The commit message of a nightly run: subject line, blank line, the summary. */
+/** The commit message of a run: subject line, blank line, the summary. */
 export function commitMessage(stamp: string, summary: string): string {
   return `Scanner: observations from the run of ${stamp}\n\n${summary.trim()}\n`;
 }

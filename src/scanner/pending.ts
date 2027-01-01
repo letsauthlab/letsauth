@@ -1,6 +1,6 @@
 /**
  * Pending scanner evidence (spec 018, 027). A scanner pull request that has not merged yet holds
- * observations `main` does not show. Before a nightly scan the run lays them over its clone of
+ * observations `main` does not show. Before a scan the scheduled run lays them over its clone of
  * `main`, so the append rule compares with them too. The entries of a pull request that could not
  * merge stay in and move into the run's own pull request; those of one that waits for a person
  * are taken back out after the scan, so nothing is repeated.

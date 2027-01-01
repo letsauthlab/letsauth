@@ -5,7 +5,8 @@ and a plan for an active scanner. Written 2026-12-31.
 
 **Update, later the same day.** The pipeline repair of step 0 is specified in
 [`specs/027-scanner-merge`](../../specs/027-scanner-merge/spec.md), and the maintainer took
-[three of the five decisions](#decisions). The review below describes the state of that morning.
+[five of the eight decisions](#decisions). [The plan](#plan) shows the status of each step. The
+review below describes the state of that morning.
 
 No MCP server was contacted for this document. The figures come from `data/`, from the 23 open
 scanner pull requests, from the MCP specification source and from published studies; the
@@ -223,7 +224,7 @@ the server.
 
 | Level | Sends | Who starts it | Servers |
 |---|---|---|---|
-| `passive` | What runs today | Nightly job or contributor | All with OAuth |
+| `passive` | What runs today | Weekly job or contributor | All with OAuth |
 | `anonymous` | MCP requests without credentials | Weekly job or contributor | All, unless `robots.txt` or an opt-out says no |
 | `signed-in` | The same list requests with a token for a test account | Contributor only, one server at a time | Those whose terms allow it |
 
@@ -233,7 +234,7 @@ One command keeps the rule that only `pnpm scan` contacts servers:
 ### Anonymous probe
 
 1. Read `robots.txt`; stop if a rule that names our agent disallows the path. Whether a rule for `*`
-   counts here is open (decision 6).
+   counts here is open (decision 8).
 2. `server/discover` with the 2026-07-28 headers. If the answer is not a modern result or a
    recognised modern error, fall back to `initialize` (Versioning and Compatibility › Backward
    Compatibility).
@@ -388,14 +389,14 @@ Constitution I asks for the model change first, in its own pull request.
 
 Each step is one spec and leaves the site working. Later steps depend on earlier ones.
 
-| Step | Spec | Contents | Done when |
-|---|---|---|---|
-| 0 | 027 for the pipeline, 028 for `robots.txt`, none for the corrections | Merge the 23 scanner pull requests and let later ones merge on their own; renew the reviewer's credential; retry failed requests and change the append rule; follow `robots.txt` in the passive scan; correct the two citations, the CIMD draft and the stale endpoints; delete the stray `undefined/` folder | `main` holds this week's observations, and a night without changes opens no pull request |
-| 1 | 022 Passive signals | The unused metadata fields, all issuers, Server Card and catalogue; include `auth: none` servers | Every listed server has a scan, with at most two more requests, plus the metadata of further issuers |
-| 2 | 023 Core MCP and surface records | The model changes above and the pages that show them | The validator accepts a hand-written surface record and the server page renders it |
-| 3 | 024 Anonymous probe | Probe, `robots.txt`, `probing.txt`, weekly job, `listChanged`, tool metadata | All 52 servers have a `tools/list` value or a stated reason for `unknown` |
-| 4 | 025 Signed-in scan | Hosted CIMD client, DCR, custom credentials, terms field, code from pull request 43 | One server per route is recorded: CIMD, DCR, own OAuth client, header |
-| 5 | 026 Unattended signed-in scan | Stored tokens or client credentials in an EU secret store | Decided after step 4; may be dropped |
+| Step | Spec | Contents | Done when | Status on 2027-01-01 |
+|---|---|---|---| --- |
+| 0 | 027 for the pipeline, 028 for `robots.txt`, none for the corrections | Merge the 23 scanner pull requests and let later ones merge on their own; renew the reviewer's credential; retry failed requests and change the append rule; follow `robots.txt` in the passive scan; correct the two citations, the CIMD draft and the stale endpoints; delete the stray `undefined/` folder | `main` holds this week's observations, and a run without changes opens no pull request | Pipeline and `robots.txt`: done. Open: a new `ANTHROPIC_API_KEY`, without which no scanner pull request merges by itself, and the corrections |
+| 1 | 022 Passive signals | The unused metadata fields, all issuers, Server Card and catalogue; include `auth: none` servers | Every listed server has a scan, with at most two more requests, plus the metadata of further issuers | Not started |
+| 2 | 023 Core MCP and surface records | The model changes above and the pages that show them | The validator accepts a hand-written surface record and the server page renders it | Not started |
+| 3 | 024 Anonymous probe | Probe, `robots.txt`, `probing.txt`, weekly job, `listChanged`, tool metadata | All 52 servers have a `tools/list` value or a stated reason for `unknown` | Not started |
+| 4 | 025 Signed-in scan | Hosted CIMD client, DCR, custom credentials, terms field, code from pull request 43 | One server per route is recorded: CIMD, DCR, own OAuth client, header | Not started |
+| 5 | 026 Unattended signed-in scan | Stored tokens or client credentials in an EU secret store | Decided after step 4; may be dropped | Undecided |
 
 **Step 3 needs more servers.** With today's list it would describe the tools of four. Add open and
 mixed-access first-party servers in the same step, chosen as before from public directories.
@@ -426,13 +427,18 @@ Taken by the maintainer on 2026-12-31:
    scanner: the rules for everyone at GitLab, Linear and Sentry are not aimed at it (spec 028).
 2. Only names, hints and digests of tools are published, no description text.
 3. Constitution III is amended for the signed-in level before spec 025.
+4. The passive scan runs once a week. Replayed on ten weeks of nightly runs, a week shows a change three
+   days later on average, a month 13 days later ([numbers](../scanner.md#the-weekly-job)).
+5. The atlas grows by chosen first-party servers, not by the whole MCP registry. Of its roughly 80,000
+   remote servers only about 22% asked HISTOR to sign in, many entries repeat one endpoint, and nobody
+   could review the evidence. The registry and HISTOR serve to find candidates and to quote figures.
 
 Open:
 
-4. Close pull request 43 after taking its code? Recommended: yes.
-5. Ask Zoom, Slack and Figma for written permission, or leave them passive? Recommended: leave them
+6. Close pull request 43 after taking its code? Recommended: yes.
+7. Ask Zoom, Slack and Figma for written permission, or leave them passive? Recommended: leave them
    passive until the first signed-in results exist to show.
-6. Does a `robots.txt` rule for everyone stop the anonymous probe and the signed-in scan? To be decided
+8. Does a `robots.txt` rule for everyone stop the anonymous probe and the signed-in scan? To be decided
    in specs 024 and 025; for the passive scan it does not.
 
 ## Sources

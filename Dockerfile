@@ -1,9 +1,9 @@
-# The scanner image (specs/004-scanner): the nightly run as a Scaleway Serverless Job
+# The scanner image (specs/004-scanner): the scheduled run as a Scaleway Serverless Job
 # (docs/scanner.md). It has no network listener; the job clones the repository, scans every
 # listed server's public metadata and opens one pull request.
 FROM node:22-alpine
 ENV NODE_ENV=production
-# git: the nightly job clones the repository, commits and pushes the observations
+# git: the job clones the repository, commits and pushes the observations
 RUN apk add --no-cache git && corepack enable
 WORKDIR /app
 COPY package.json pnpm-lock.yaml .npmrc* ./

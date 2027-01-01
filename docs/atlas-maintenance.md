@@ -107,13 +107,21 @@ builds on, profiles or replaces, in the row of its publishing body.
   `vendor-claim` when you only copied a directory's label. Correct a class in place with a newer
   `observedAt` and the page that shows the change; git keeps the history. Leave the field out
   rather than guess: a missing class renders as a dashed "unknown" and the server is still
-  scanned. `auth: api-key` or `auth: none` takes the server out of the nightly scan and gives it
+  scanned. `auth: api-key` or `auth: none` takes the server out of the weekly scan and gives it
   "No OAuth" in its scan summary; when a scan's run summary says the endpoint's answer suggests another
   class, check the page and correct the file, not the observations.
 - `transport: stdio-only` makes every cell `not-applicable` without observations.
 - The seed list came from `jaw9c/awesome-remote-mcp-servers` (research R4). To re-seed from a
   newer copy of that list, regenerate only servers that do not yet have a file; never overwrite
   files that carry observations.
+- New candidates come from the [official MCP registry](https://registry.modelcontextprotocol.io). Take
+  one that its vendor publishes under its own domain (`com.deepl/deepl`), that is hosted, that asks for
+  sign-in and whose documentation names the same endpoint; `source` is the registry entry. The atlas
+  does not take in the whole registry
+  ([decision 5](research/2026-12-mcp-investigations.md#decisions)).
+- Leave a server out when the vendor's terms or documentation do not allow the scan. Ahrefs is not
+  listed for that reason: its documentation does not permit standalone HTTP clients (checked
+  2026-12-31).
 
 ## Record an observation
 
@@ -132,7 +140,7 @@ pnpm validate:data
 ```
 
 `--method` is `manual` by default, or `vendor-claim`; `--revision` defaults to the current one;
-`--at` defaults to now. Then open a pull request. A manual entry stands against the nightly
+`--at` defaults to now. Then open a pull request. A manual entry stands against the weekly
 scanner until the scanner sees something new for that cell (`scanner.md` › Running it); until
 then each run summary lists the cell as "held by hand" when the scan disagrees.
 

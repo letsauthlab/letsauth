@@ -1,0 +1,22 @@
+id: port
+name: "Port"
+url: https://mcp.port.io/v1
+homepage: https://www.port.io
+transport: streamable-http
+listed: public-directory
+source: https://registry.modelcontextprotocol.io/v0.1/servers/io.port%2FPort/versions/latest
+access:
+  class: public
+  method: manual
+  evidence: "https://docs.port.io/getting-started/overview/ — Anyone with a work email address can sign up and create an organization; addresses from personal providers such as Gmail are blocked."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+auth:
+  class: oauth
+  method: manual
+  evidence: "https://docs.port.io/agent-management/port-mcp-server/installation/ — OAuth in the browser for interactive use; automation exchanges a Port client ID and secret for a short-lived bearer token."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+notes: >
+  This is the server for the EU region; organizations in the US region use
+  https://mcp.us.port.io/v1.

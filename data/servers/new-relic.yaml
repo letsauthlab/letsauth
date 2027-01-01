@@ -1,0 +1,22 @@
+id: new-relic
+name: "New Relic"
+url: https://mcp.newrelic.com/mcp
+homepage: https://newrelic.com
+transport: streamable-http
+listed: public-directory
+source: https://registry.modelcontextprotocol.io/v0.1/servers/com.newrelic%2Fmcp-server/versions/latest
+access:
+  class: public
+  method: manual
+  evidence: "https://docs.newrelic.com/docs/agentic-ai/mcp/overview/ — Needs a paid plan, which can be bought online; MCP access is enabled by default, and the user needs an organization role that can read the MCP server."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+auth:
+  class: oauth
+  method: manual
+  evidence: "https://docs.newrelic.com/docs/agentic-ai/mcp/overview/ — OAuth with a client ID that New Relic publishes is recommended; a user API key is also accepted once an admin enables it."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+notes: >
+  This is the server for the US region; accounts in the EU region use
+  https://mcp.eu.newrelic.com/mcp.

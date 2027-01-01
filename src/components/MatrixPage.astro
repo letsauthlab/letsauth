@@ -57,7 +57,7 @@ const otherRevisions = revisions.filter(
 );
 const hrefFor = (id: string) => revisionHref(data, id) ?? "/";
 
-// the nightly scanner's view per server: its requests are linked next to the name, never sorted on
+// the scanner's view per server: its requests are linked next to the name, never sorted on
 const scans = new Map(matrix.rows.map((s) => [s.id, latestScan(data, s, revisionId)]));
 const scannerChecks = passiveChecks(data, revisionId).length;
 
@@ -249,7 +249,7 @@ const authCounts = countBy(matrix.rows, AUTH_ORDER, authOf);
         <li>
           <svg class="legend__scan" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h2l1.5-4 3 8 1.5-4h3" /></svg>
           <span>
-            opens what the <a href="/mcp/scanner/">nightly scanner</a> asked; it reads{" "}
+            opens what the <a href="/mcp/scanner/">scanner</a> asked; it reads{" "}
             {scannerChecks} requirements from public metadata, on OAuth servers only
           </span>
         </li>
@@ -270,7 +270,7 @@ const authCounts = countBy(matrix.rows, AUTH_ORDER, authOf);
       each server page. A cell shows the newest observation for that server and feature; older
       observations stay in the history. <strong>Unknown</strong> means there is no observation on
       record. The site build contacts no server. The <a href="/mcp/scanner/">scanner</a> reads
-      each server's public metadata every night, and its observations arrive here by pull request.
+      each server's public metadata once a week, and its observations arrive here by pull request.
     </p>
     <p class="page-foot__links">
       <a class="button small quiet" href="/mcp/data.json">Download this matrix as JSON</a>

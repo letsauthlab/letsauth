@@ -15,6 +15,16 @@ export async function expectNoSeriousA11yViolations(page: Page) {
 }
 
 /**
+ * Waits until the island has taken over the matrix. Not `expect(…).toBeAttached()`: when its first
+ * look comes too early, Playwright describes the whole page for its report, and on a phone, before
+ * the island runs, the hidden columns make that take seconds on a table this long. The page is
+ * blocked meanwhile, so the check used up its own time limit.
+ */
+export async function matrixReady(page: Page): Promise<void> {
+  await page.locator("#matrix[data-enhanced]").waitFor({ state: "attached", timeout: 5000 });
+}
+
+/**
  * Screenshots guard the design, not the nightly data: before one, blank what a scanner pull
  * request changes, so those pull requests never need new baselines. That is every
  * `[data-nightly]` text and the matrix field behind a page's head.

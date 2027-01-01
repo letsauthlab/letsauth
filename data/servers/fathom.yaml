@@ -1,0 +1,21 @@
+id: fathom
+name: "Fathom"
+url: https://api.fathom.ai/mcp
+homepage: https://www.fathom.ai
+transport: streamable-http
+listed: public-directory
+source: https://registry.modelcontextprotocol.io/v0.1/servers/ai.fathom.api%2Fmcp/versions/latest
+access:
+  class: public
+  method: manual
+  evidence: "https://help.fathom.video/en/articles/14649409 — Any Fathom account can connect. A free account may be limited to a 30-day trial, after which a paid plan can be bought."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+auth:
+  class: oauth
+  method: manual
+  evidence: "https://www.fathom.ai/integrations-workflow-automation — The comparison table calls the MCP connection OAuth-based; the help center says no API key is required."
+  observedAt: 2026-12-31T22:17:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+notes: >
+  Fathom the AI notetaker, not the financial analysis tool of the same name.
