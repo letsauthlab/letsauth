@@ -22,8 +22,8 @@ The rest of this document assumes the recommended answer.
 | | Question | Recommended | Why |
 |---|---|---|---|
 | A | Does a `robots.txt` rule for everyone (`*`) stop the probe? This is decision 8 of the plan. | No, only a rule that names the scanner, as in spec 028 | The three vendors with such a rule, GitLab, Linear and Sentry, offer these same servers to clients they have never met. The probe asks what each of those clients asks. Against it: RFC 9309 says otherwise, and these are protocol messages and not public documents. |
-| B | Are Zoom, Slack and Figma probed? Their terms restrict monitoring or scanning. | No, they stay with the passive scan | Anonymous requests accept no terms, but little is lost: Zoom and Figma answered 401 to an anonymous client in December, according to HISTOR. Decision 7 of the plan, asking for permission, stays open. |
-| C | Do the eight requirements of spec 023 join the matrix? | Not yet; decide again with spec 025 | Without an account most of them can only be judged on servers with an open tool list. Of today's 73 servers four are known to have one. Eight columns would read "unknown" almost everywhere. |
+| B | Are Zoom, Slack and Figma probed? Their terms restrict monitoring or scanning. | Yes, like every other server | The probe has no account and accepts no terms. `robots.txt` gives these three the same last word as everyone else. Their terms matter for spec 025, which signs in; decision 7 of the plan is about that. |
+| C | Do the eight requirements of spec 023 join the matrix? | Yes, but with spec 025 | Most of them can only be judged where the tool list is open, and of today's 73 servers four are known to have one. Until the signed-in scan sees the others, eight columns would read "unknown" almost everywhere. The results show on the server and requirement pages from the start. |
 
 ## What is sent, and why that is allowed
 
@@ -48,14 +48,11 @@ Constitution III asks for a reason before any request beyond public metadata run
 
 1. `pnpm scan <server> --level anonymous` runs the passive scan and then the probe. Without the option the
    command does what it does today. The site and its visitors can start neither.
-2. A server file can limit the scan: `scan: { upTo: passive, reason, at }`. The probe skips such a server,
-   also when it is named on the command line, and its page gives the reason. This is for an operator who
-   objects to the probe only, and for decision B.
-3. The probe is skipped when the passive scan could not reach the endpoint.
+2. The probe is skipped when the passive scan could not reach the endpoint.
 
 ### The conversation
 
-4. The probe follows the order the specification gives a client that speaks both the current and the
+3. The probe follows the order the specification gives a client that speaks both the current and the
    older revisions (Versioning and Compatibility › Backward Compatibility):
 
    | Step | Request | When |
@@ -69,35 +66,35 @@ Constitution III asks for a reason before any request beyond public metadata run
    | 7 | `subscriptions/listen`, on an older server a `GET` for its stream | the server said that it announces a changed tool list |
    | 8 | `DELETE` of the session | an older server opened one |
 
-5. **"Asks for a sign-in" is said only when every way in asks for it.** A server may leave its tool list open
+4. **"Asks for a sign-in" is said only when every way in asks for it.** A server may leave its tool list open
    and protect everything else, `server/discover` included. So a 401 does not end the probe at step 1. It
    ends when `server/discover`, `tools/list` and `initialize` have all been refused.
-6. **Only a 401 is a sign-in, or a 403 with a `WWW-Authenticate` header.** A bare 403 often comes from a
+5. **Only a 401 is a sign-in, or a 403 with a `WWW-Authenticate` header.** A bare 403 often comes from a
    filter against bots and says nothing about the server's tools. It is `unknown`. Spec 023 counted every
    403 as a sign-in; its rule 8 and the data model change.
-7. In step 7 the connection is closed after the first message, or after ten seconds.
-8. An answer may be JSON or an event stream. At most 4 MiB of it are read, and for at most ten seconds. What
+6. In step 7 the connection is closed after the first message, or after ten seconds.
+7. An answer may be JSON or an event stream. At most 4 MiB of it are read, and for at most ten seconds. What
    the server asks of the client in between is not answered.
-9. **The methods above are the only ones the scanner can send.** The transport has a closed list and refuses
+8. **The methods above are the only ones the scanner can send.** The transport has a closed list and refuses
    anything else, so `tools/call`, `prompts/get` and `resources/read` cannot be sent by mistake.
-10. Everything from specs 004, 027 and 028 holds: address checks, no redirect to another host, `robots.txt`
+9. Everything from specs 004, 027 and 028 holds: address checks, no redirect to another host, `robots.txt`
     first, one second look at the end of the run when a request failed on the way.
 
 ### What is kept
 
-11. The answers become a surface record of the second kind (spec 023): capabilities, who may read which list,
+10. The answers become a surface record of the second kind (spec 023): capabilities, who may read which list,
     and the tools by name, hints and digest. No description, title, schema, instruction text or error
     message is stored, printed or logged, and no session id.
-12. A list that goes on after five pages says so (`more: true`), and the site then says "at least". Without
+11. A list that goes on after five pages says so (`more: true`), and the site then says "at least". Without
     that the number of tools would be wrong. The same holds for prompts and resources after the first page.
-13. A record is written when something changed. A different number of bytes alone is no change, and neither is
+12. A record is written when something changed. A different number of bytes alone is no change, and neither is
     a failure on the way.
-14. Every server that was asked gets a record, also one that asks for a sign-in: that is an answer. Where it
+13. Every server that was asked gets a record, also one that asks for a sign-in: that is an answer. Where it
     is not known who may read the tools, the record gives the reason.
 
 ### What is judged
 
-15. The eight requirements are judged against MCP 2026-07-28, as observations with the method `active-scan`:
+14. The eight requirements are judged against MCP 2026-07-28, as observations with the method `active-scan`:
 
     | Requirement | `supported` | `partial` | `unsupported` | `not-applicable` |
     |---|---|---|---|---|
@@ -112,22 +109,22 @@ Constitution III asks for a reason before any request beyond public metadata run
 
     Everything else is `unknown`: an answer behind a sign-in, an older server that does open a stream, or a
     list that changed between the two reads.
-16. **The evidence says what was seen and no more**, for example "declares listChanged and confirmed the
+15. **The evidence says what was seen and no more**, for example "declares listChanged and confirmed the
     subscription; no change was seen". A confirmed subscription is a promise, not a delivery.
-17. An observation is written only where something could be judged, or where something judged before no
+16. An observation is written only where something could be judged, or where something judged before no
     longer can. A closed server gets its record and not eight lines of `unknown`.
-18. The requirements stay out of the matrix, the ledger and the scan summary (decision C). A server page
-    shows them once observed, as spec 023 built it.
-19. The page says that an open tool list may not be the whole list, and that calling a tool may still need an
+17. Until spec 025 the requirements stay out of the matrix, the ledger and the scan summary (decision C). A
+    server page shows them once observed, as spec 023 built it.
+18. The page says that an open tool list may not be the whole list, and that calling a tool may still need an
     account. The probe cannot know either.
 
 ### Around it
 
-20. The scanner page, `docs/scanner.md` and the text of the scanner's pull requests describe the probe before
+19. The scanner page, `docs/scanner.md` and the text of the scanner's pull requests describe the probe before
     it is first used. They say today that no protocol message is sent.
-21. `https://www.letsauth.eu/.well-known/probing.txt` describes the scanner and names a contact, in the form
+20. `https://www.letsauth.eu/.well-known/probing.txt` describes the scanner and names a contact, in the form
     RFC 9511 gives.
-22. The automatic review learns the new record and the table above. It treats tool names as text from a
+21. The automatic review learns the new record and the table above. It treats tool names as text from a
     stranger.
 
 ## In three steps
@@ -158,7 +155,7 @@ Each is a pull request of its own. The scheduled job comes last, so that a perso
    filter, a list with more than five pages, and a server that never finishes its answer.
 2. A test shows that no method outside the list can be sent, and that a session is ended.
 3. A closed server gets exactly three requests, and no server more than 14.
-4. With a `robots.txt` rule for the endpoint, or `upTo: passive`, the probe sends nothing.
+4. With a `robots.txt` rule for the endpoint that names the scanner, the probe sends nothing.
 5. A tool description with an instruction in it reaches no file, no log and no pull request text.
 6. A second run with the same answers writes nothing.
 7. No passive cell is written again because of this change. Matrix, ledger and scan summaries stay the same.

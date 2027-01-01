@@ -436,8 +436,8 @@ Taken by the maintainer on 2026-12-31:
 Open:
 
 6. Close pull request 43 after taking its code? Recommended: yes.
-7. Ask Zoom, Slack and Figma for written permission, or leave them passive? Recommended: leave them
-   passive until the first signed-in results exist to show.
+7. Ask Zoom, Slack and Figma for written permission to scan them signed in? Recommended: not before the
+   first signed-in results of others exist to show. The anonymous probe includes them (spec 024).
 8. Does a `robots.txt` rule for everyone stop the anonymous probe and the signed-in scan? To be decided
    in specs 024 and 025; for the passive scan it does not.
 
