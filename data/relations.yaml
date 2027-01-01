@@ -156,6 +156,16 @@
   type: profiles
   note: Okta's product implements the draft's flow and names its deployment constraints.
   source: https://developer.okta.com/docs/concepts/xaa
+- from: mcp-oauth-client-credentials
+  to: mcp-authorization
+  type: builds-on
+  note: An extension of the base authorization flow for services that act without a user.
+  source: https://modelcontextprotocol.io/extensions/auth/oauth-client-credentials
+- from: mcp-oauth-client-credentials
+  to: rfc7523
+  type: builds-on
+  note: The client proves who it is with a signed assertion, which the extension recommends over a secret.
+  source: https://modelcontextprotocol.io/extensions/auth/oauth-client-credentials
 - from: mcp-enterprise-managed-authorization
   to: mcp-authorization
   type: builds-on

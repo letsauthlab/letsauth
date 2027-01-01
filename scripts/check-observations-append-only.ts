@@ -1,6 +1,6 @@
 /**
- * Fails when an existing observation entry was changed or removed between a base ref and the
- * working tree. Observations are append-only (constitution, Development Workflow).
+ * Fails when an existing observation or surface record (022) was changed or removed between a base
+ * ref and the working tree. Both are append-only (constitution IV).
  *
  * Usage: tsx scripts/check-observations-append-only.ts [baseRef]   (default: origin/main)
  */
@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { parse } from "yaml";
 
 const base = process.argv[2] ?? "origin/main";
-const dir = "data/observations";
+const dirs = ["data/observations", "data/surfaces"];
 
 function entriesOf(text: string): string[] {
   const list = parse(text);
@@ -23,7 +23,7 @@ function git(cmd: string): string {
   return execSync(`git ${cmd}`, { encoding: "utf8" });
 }
 
-const baseFiles = git(`ls-tree -r --name-only ${base} -- ${dir}`)
+const baseFiles = git(`ls-tree -r --name-only ${base} -- ${dirs.join(" ")}`)
   .split("\n")
   .filter((f) => f.endsWith(".yaml") || f.endsWith(".yml"));
 
@@ -34,14 +34,14 @@ for (const file of baseFiles) {
   try {
     after = entriesOf(readFileSync(file, "utf8"));
   } catch {
-    problems.push(`${file}: file removed; observations are append-only`);
+    problems.push(`${file}: file removed; its entries are append-only`);
     continue;
   }
   const remaining = new Set(after);
   before.forEach((hash, i) => {
     if (!remaining.has(hash)) {
       problems.push(
-        `${file}[${i}]: existing observation changed or removed; append a new entry instead`,
+        `${file}[${i}]: existing ${file.startsWith("data/surfaces") ? "record" : "observation"} changed or removed; append a new entry instead`,
       );
     }
   });
@@ -52,4 +52,4 @@ if (problems.length > 0) {
   for (const p of problems) console.error(`  ${p}`);
   process.exit(1);
 }
-console.log(`append-only ok: ${baseFiles.length} observation file(s) checked against ${base}`);
+console.log(`append-only ok: ${baseFiles.length} file(s) checked against ${base}`);

@@ -1,0 +1,16 @@
+id: mcp-server-card
+name: "MCP Server Cards"
+body: mcp
+family: discovery
+maturity: candidate
+maturityNote: "Proposal SEP-2127 is final; the specification calls itself a draft"
+summary: >
+  A public JSON document that describes one remote MCP server, its addresses and the protocol
+  versions it speaks, so a client can read it before it connects. An AI catalogue lists the cards of
+  a domain.
+url: https://modelcontextprotocol.io/seps/2127-mcp-server-cards
+revisions:
+  - id: "draft"
+    date: 2026-11-19
+    status: current
+    url: https://github.com/modelcontextprotocol/ext-server-card/blob/28db12c/docs/discovery.md

@@ -3,7 +3,10 @@ import { basename, join, resolve } from "node:path";
 import { parse } from "yaml";
 import { type ZodType, z } from "zod";
 import {
+  declaredFields,
+  type Fact,
   type Feature,
+  factSchema,
   featureSchema,
   isDependency,
   isSymmetric,
@@ -15,9 +18,11 @@ import {
   type Server,
   type Spec,
   type Step,
+  type Surface,
   scenarioSchema,
   serverSchema,
   specSchema,
+  surfaceSchema,
   type Vulnerability,
   vulnerabilitySchema,
 } from "../schema";
@@ -27,14 +32,18 @@ export interface Dataset {
   features: Feature[];
   servers: Server[];
   observations: Observation[];
+  /** Questions without a right answer, from `data/facts.yaml` (022), in page order. */
+  facts: Fact[];
+  /** What each server declared, from `data/surfaces/` (022); append-only. */
+  surfaces: Surface[];
   /** Edges between specs, from `data/relations.yaml`. */
   relations: Relation[];
   /** Explorer scenarios, from `data/scenarios/`. */
   scenarios: Scenario[];
   /** Vulnerabilities, from `data/vulnerabilities/` (rendered by Breach Anatomy, 005). */
   vulnerabilities: Vulnerability[];
-  /** Where each loaded observation came from (`data/observations/<id>.yaml[i]`), for messages. */
-  locations?: WeakMap<Observation, string>;
+  /** Where each observation and surface record came from (`data/observations/<id>.yaml[i]`), for messages. */
+  locations?: WeakMap<object, string>;
 }
 
 export interface DataIssue {
@@ -91,18 +100,71 @@ function loadFile<T>(
   return result.data;
 }
 
+/** A file that is one list. Entries are validated one by one, so a bad one does not hide the others. */
+function loadList<T>(file: string, root: string, schema: ZodType<T>, issues: DataIssue[]): T[] {
+  if (!existsSync(file)) return [];
+  const out: T[] = [];
+  const list = loadFile(file, root, z.array(z.unknown()), issues) ?? [];
+  for (const [i, raw] of list.entries()) {
+    const parsed = schema.safeParse(raw);
+    if (parsed.success) out.push(parsed.data);
+    else
+      for (const issue of parsed.error.issues)
+        issues.push({
+          path: formatPath(file, root, [i, ...issue.path]),
+          message: issue.message,
+        });
+  }
+  return out;
+}
+
+/** The append-only lists of a folder with one file per server: `observations/`, `surfaces/`. */
+function loadPerServer<T extends { server: string }>(
+  dir: string,
+  schema: ZodType<T>,
+  root: string,
+  issues: DataIssue[],
+  locations: WeakMap<object, string>,
+): T[] {
+  const out: T[] = [];
+  for (const f of listYaml(join(root, dir))) {
+    const list = loadFile(f, root, z.array(z.unknown()), issues);
+    if (!list) continue;
+    const fileServer = basename(f).replace(/\.ya?ml$/, "");
+    for (const [i, raw] of list.entries()) {
+      const parsed = schema.safeParse(raw);
+      if (!parsed.success) {
+        for (const issue of parsed.error.issues) {
+          issues.push({ path: formatPath(f, root, [i, ...issue.path]), message: issue.message });
+        }
+        continue;
+      }
+      const entry = parsed.data;
+      if (entry.server !== fileServer) {
+        issues.push({
+          path: formatPath(f, root, [i, "server"]),
+          message: `must equal the file's server id "${fileServer}", got "${entry.server}"`,
+        });
+        continue;
+      }
+      locations.set(entry, formatPath(f, root, [i]));
+      out.push(entry);
+    }
+  }
+  return out;
+}
+
 /**
  * Loads and validates everything under `data/`. Schema errors are collected, not thrown, so a
  * validator can print all of them at once. Cross-reference checks are in `crossCheck`.
  */
 export function loadDataset(root = DATA_ROOT): { data: Dataset; issues: DataIssue[] } {
   const issues: DataIssue[] = [];
-  const locations = new WeakMap<Observation, string>();
+  const locations = new WeakMap<object, string>();
   const specs: Spec[] = [];
   const features: Feature[] = [];
   const servers: Server[] = [];
   const observations: Observation[] = [];
-  const relations: Relation[] = [];
   const scenarios: Scenario[] = [];
   const vulnerabilities: Vulnerability[] = [];
 
@@ -118,31 +180,8 @@ export function loadDataset(root = DATA_ROOT): { data: Dataset; issues: DataIssu
     const server = loadFile(f, root, serverSchema, issues);
     if (server) servers.push(server);
   }
-  for (const f of listYaml(join(root, "observations"))) {
-    // entries are validated one by one so a bad entry does not hide the others from crossCheck
-    const list = loadFile(f, root, z.array(z.unknown()), issues);
-    if (!list) continue;
-    const fileServer = basename(f).replace(/\.ya?ml$/, "");
-    for (const [i, raw] of list.entries()) {
-      const parsed = observationSchema.safeParse(raw);
-      if (!parsed.success) {
-        for (const issue of parsed.error.issues) {
-          issues.push({ path: formatPath(f, root, [i, ...issue.path]), message: issue.message });
-        }
-        continue;
-      }
-      const obs = parsed.data;
-      if (obs.server !== fileServer) {
-        issues.push({
-          path: formatPath(f, root, [i, "server"]),
-          message: `must equal the file's server id "${fileServer}", got "${obs.server}"`,
-        });
-        continue;
-      }
-      locations.set(obs, formatPath(f, root, [i]));
-      observations.push(obs);
-    }
-  }
+  observations.push(...loadPerServer("observations", observationSchema, root, issues, locations));
+  const surfaces = loadPerServer("surfaces", surfaceSchema, root, issues, locations);
   for (const f of listYaml(join(root, "scenarios"))) {
     const scenario = loadFile(f, root, scenarioSchema, issues);
     if (!scenario) continue;
@@ -160,30 +199,16 @@ export function loadDataset(root = DATA_ROOT): { data: Dataset; issues: DataIssu
     const vulnerability = loadFile(f, root, vulnerabilitySchema, issues);
     if (vulnerability) vulnerabilities.push(vulnerability);
   }
-  const relationsFile = join(root, "relations.yaml");
-  if (existsSync(relationsFile)) {
-    // entries are validated one by one so a bad entry does not hide the others from crossCheck
-    const list = loadFile(relationsFile, root, z.array(z.unknown()), issues);
-    for (const [i, raw] of (list ?? []).entries()) {
-      const parsed = relationSchema.safeParse(raw);
-      if (!parsed.success) {
-        for (const issue of parsed.error.issues) {
-          issues.push({
-            path: formatPath(relationsFile, root, [i, ...issue.path]),
-            message: issue.message,
-          });
-        }
-        continue;
-      }
-      relations.push(parsed.data);
-    }
-  }
+  const relations = loadList(join(root, "relations.yaml"), root, relationSchema, issues);
+  const facts = loadList(join(root, "facts.yaml"), root, factSchema, issues);
   return {
     data: {
       specs,
       features,
       servers,
       observations,
+      facts,
+      surfaces,
       relations,
       scenarios,
       vulnerabilities,
@@ -366,6 +391,59 @@ export function crossCheckScenarios(data: Dataset): DataIssue[] {
   return issues;
 }
 
+/**
+ * The rules of facts and surface records (022) that an entry cannot check alone. A record is read
+ * against itself, never against today's server file, so history stays valid when an address moves.
+ */
+export function crossCheckSurfaces(data: Dataset): DataIssue[] {
+  const issues: DataIssue[] = [];
+  const revisionKeys = new Set(
+    data.specs.flatMap((s) => s.revisions.map((rev) => `${s.id}@${rev.id}`)),
+  );
+  const serverIds = new Set(data.servers.map((s) => s.id));
+  const factIds = new Set<string>();
+  data.facts.forEach((fact, i) => {
+    const at = `data/facts.yaml[${i}]`;
+    if (factIds.has(fact.id)) issues.push({ path: `${at}.id`, message: `"${fact.id}" twice` });
+    factIds.add(fact.id);
+    const key = `${fact.cites.spec}@${fact.cites.revision}`;
+    if (!revisionKeys.has(key))
+      issues.push({ path: `${at}.cites`, message: `revision "${key}" does not exist` });
+    const known = Object.keys(declaredFields[fact.document].shape);
+    fact.fields.forEach((field, j) => {
+      if (!known.includes(field))
+        issues.push({
+          path: `${at}.fields[${j}]`,
+          message: `"${field}" is not recorded for a ${fact.document} document`,
+        });
+    });
+  });
+  for (const record of data.surfaces) {
+    const at = data.locations?.get(record) ?? `data/surfaces/${record.server}.yaml`;
+    if (!serverIds.has(record.server))
+      issues.push({ path: `${at}.server`, message: `server "${record.server}" does not exist` });
+    const host = new URL(record.endpoint).host;
+    const named = record.documents.flatMap((d) =>
+      d.kind === "protected-resource" ? (d.declares?.authorization_servers ?? []) : [],
+    );
+    record.documents.forEach((doc, i) => {
+      const path = `${at}.documents[${i}]`;
+      if (doc.kind === "authorization-server" && !named.includes(doc.issuer))
+        issues.push({
+          path: `${path}.issuer`,
+          message: `"${doc.issuer}" is not named in the record's resource metadata`,
+        });
+      const expected = doc.kind === "authorization-server" ? new URL(doc.issuer).host : host;
+      // the challenge may point to resource metadata on any host
+      if (doc.kind !== "protected-resource" && new URL(doc.url).host !== expected)
+        issues.push({ path: `${path}.url`, message: `must be on the host "${expected}"` });
+      if (doc.malformed && !doc.declares)
+        issues.push({ path: `${path}.malformed`, message: "needs a document that was found" });
+    });
+  }
+  return issues;
+}
+
 /** Cross-reference checks from the data model that a per-file schema cannot express. */
 export function crossCheck(data: Dataset): DataIssue[] {
   const issues: DataIssue[] = [];
@@ -428,6 +506,7 @@ export function crossCheck(data: Dataset): DataIssue[] {
   }
   issues.push(...crossCheckRelations(data));
   issues.push(...crossCheckScenarios(data));
+  issues.push(...crossCheckSurfaces(data));
   return issues;
 }
 

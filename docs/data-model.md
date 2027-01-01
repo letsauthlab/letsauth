@@ -9,9 +9,11 @@ time.
 data/
 ├── specs/          # one file per spec (spec.yaml) with its revisions
 ├── features/       # one file per feature
+├── facts.yaml      # questions about a server that have no right answer
 ├── relations.yaml  # edges between specs
 ├── servers/        # one file per public MCP server (or other agent endpoint)
 ├── observations/   # append-only, one file per server, a list of observations
+├── surfaces/       # append-only, one file per server, a list of surface records
 ├── scenarios/      # explorer scenarios
 └── vulnerabilities/
 ```
@@ -102,9 +104,11 @@ A **Classification** is a dated, evidenced statement about the server as a whole
 observation is one about a feature: `{ class, method, evidence, observedAt, observedBy }`, with
 `method` and `evidence` as on an observation. It is written by a person or recorded from a vendor
 page and corrected in place by pull request; git keeps the history. A server without one is
-rendered as a *derived* `unknown`, like a cell without an observation, never as a verdict. The
-atlas filters and groups by both classes; the scanner scans a server unless its `auth` is
-`api-key` or `none`, scans none of those ("No OAuth"), and reports in its run summary when what
+rendered as a *derived* `unknown`, like a cell without an observation, never as a verdict. For
+`auth` the newest surface record comes first: where the server file has no statement, or says
+`unknown`, the atlas shows the class of that record, marked as the scanner's. The
+atlas filters and groups by both classes. For a server whose stated `auth` is `api-key` or `none`
+the scanner writes no observations, only surface records, and it reports in its run summary when what
 an endpoint answered does not sit with the stated class. The scanner never writes a
 classification.
 
@@ -123,6 +127,53 @@ observation per `(server, feature)` is the current one, older ones are history.
 | `observedBy` | string | handle or `scanner@<version>` |
 | `evidence` | url or string | Metadata URL, doc link, or a short note |
 | `revision` | ref | Spec revision the feature was judged against |
+
+### Fact
+
+A question about a server that has an answer but no right one, such as "can a client end its own
+access?". A requirement is a Feature; a Fact is what no specification demands. It has no level and no
+status, and is never counted in the matrix, the ledger or a scan summary. All facts are in one list,
+`data/facts.yaml`, in the order the server page shows them.
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | string | kebab-case, e.g. `refresh-tokens` |
+| `name` | string | |
+| `about` | string | What the answer means for someone who connects a client |
+| `document` | enum | The document the answer is read from: `protected-resource` (RFC 9728), `authorization-server` (RFC 8414), `server-card`, `ai-catalog` |
+| `fields` | string[] | The fields it is read from, all of them kept in a surface record; empty when the document itself is the answer |
+| `cites` | Citation | The revision and section that define the fields |
+
+The answer is not stored. It is worked out from the newest surface record (`src/lib/facts.ts`) as
+*yes*, *no*, *not stated* or *not read*, so a better reading needs no new scan.
+
+### Surface record
+
+What a server declared about itself on one day. Append-only; the newest record per `(server, view)` is
+the current one. A new one is written only when something changed.
+
+| Field | Type | Notes |
+|---|---|---|
+| `server` | server id | |
+| `view` | enum | Who was asking: `anonymous`, a client without credentials |
+| `endpoint` | url | The address scanned, which is the server's `url` on that day |
+| `method` | enum | As on an observation |
+| `observedAt` | datetime | |
+| `observedBy` | string | handle or `scanner@<version>` |
+| `auth` | object | `{ class, evidence }`: how the server signs clients in, as far as this scan can tell; `class` as on a Server |
+| `documents` | Document[] | At least one; each document the scan looked for, found or not |
+
+A **Document** is `{ kind, issuer?, url, answer, declares?, malformed? }`. `kind` is a Fact's
+`document`. An `authorization-server` carries the `issuer` the resource metadata names, and there is
+one for each that was read. `url` is where the document was read, or the last place it was looked for;
+`answer` is the server's answer in the words of an observation's evidence (`HTTP 200`, `HTTP 404`).
+`declares` is there only when the document was found. It holds the values of a fixed list of fields
+(`declaredFields` in `src/schema/surface.ts`) under the names the standards give them, sets sorted.
+A field that is missing is absent from the document. A field whose value has another form than the
+standard gives it is named in `malformed` and not copied.
+
+The values come from a third party and are shown as text. Descriptions and other free text are
+not recorded.
 
 ### Scenario
 
@@ -182,7 +233,8 @@ advisory or the vendor's notice. Breach Anatomy renders one page per entry.
    The build fails otherwise. A scenario's actors, features, toggled steps and vulnerabilities
    must resolve the same way: a step names a declared actor, a toggle replaces a step that exists,
    and ids stay unique across the chain a toggle produces.
-3. Observations are never edited or deleted, only appended. Corrections are new observations.
+3. Observations and surface records are never edited or deleted, only appended. Corrections are new
+   entries.
 4. `unknown` is written explicitly and rendered as unknown, never as unsupported.
 5. A feature's `level` belongs to the revision that defines it. When a new revision changes the
    level (for example DCR moving to `DEPRECATED`), a new entry is appended to that feature's
@@ -197,6 +249,9 @@ advisory or the vendor's notice. Breach Anatomy renders one page per entry.
 8. A vulnerability's `scenario` and a toggle's `vulnerability` point at each other: the scenario
    has a toggle naming the vulnerability, and that vulnerability names the scenario. A replay is
    never a dangling link in either direction.
+9. A surface record is consistent in itself: its authorization servers are named in its resource
+   metadata and were read on the issuer's host, and its Server Card and catalogue were looked for on
+   the endpoint's host. It is not compared with today's server file, whose address may have moved.
 
 ## Examples
 
@@ -266,4 +321,34 @@ auth:
   observedBy: jbspeakr
   evidence: "No public statement; passive scan not yet run."
   revision: { spec: mcp-authorization, revision: "2026-07-28" }
+```
+
+```yaml
+# data/surfaces/example-mcp.yaml
+- server: example-mcp
+  view: anonymous
+  endpoint: https://mcp.example.com/mcp
+  method: passive-scan
+  observedAt: 2027-01-04T02:17:00Z
+  observedBy: scanner@0.5.0
+  auth:
+    class: oauth
+    evidence: "https://mcp.example.com/mcp — HTTP 401; WWW-Authenticate names resource metadata"
+  documents:
+    - kind: protected-resource
+      url: https://mcp.example.com/.well-known/oauth-protected-resource/mcp
+      answer: HTTP 200
+      declares:
+        authorization_servers: [https://auth.example.com]
+        bearer_methods_supported: [header]
+    - kind: authorization-server
+      issuer: https://auth.example.com
+      url: https://auth.example.com/.well-known/oauth-authorization-server
+      answer: HTTP 200
+      declares:
+        grant_types_supported: [authorization_code, refresh_token]
+        token_endpoint_auth_methods_supported: [none]
+    - kind: server-card
+      url: https://mcp.example.com/mcp/server-card
+      answer: HTTP 404
 ```

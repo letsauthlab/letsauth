@@ -1,0 +1,78 @@
+# What the atlas says about a server beyond the requirements (spec 022): questions with an answer but
+# no right one. No level, no status, never counted. Answers are worked out in src/lib/facts.ts from the
+# newest record in data/surfaces/. Order is the order on the server page.
+- id: public-clients
+  name: Apps without a secret
+  about: Whether an app that cannot keep a secret, such as a desktop or command-line client, can get a token.
+  document: authorization-server
+  fields: [token_endpoint_auth_methods_supported]
+  cites: { spec: rfc8414, revision: rfc, section: "2. Authorization Server Metadata" }
+- id: refresh-tokens
+  name: Refresh tokens
+  about: Whether a client can renew its access without sending the user through the sign-in again.
+  document: authorization-server
+  fields: [grant_types_supported]
+  cites: { spec: rfc8414, revision: rfc, section: "2. Authorization Server Metadata" }
+- id: revocation
+  name: Token revocation
+  about: Whether a client can end its own access, for example when the user removes the connection.
+  document: authorization-server
+  fields: [revocation_endpoint]
+  cites: { spec: rfc8414, revision: rfc, section: "2. Authorization Server Metadata" }
+- id: client-credentials
+  name: Access without a user
+  about: Whether a service can get a token for itself, with the client credentials grant. The metadata does not say whether that grant is meant for the MCP server.
+  document: authorization-server
+  fields:
+    - grant_types_supported
+    - token_endpoint_auth_methods_supported
+    - token_endpoint_auth_signing_alg_values_supported
+  cites:
+    spec: mcp-oauth-client-credentials
+    revision: "2026-07-28"
+    section: "Client Credentials Flow › Server Metadata Requirements"
+- id: enterprise-managed
+  name: Access through a company's identity provider
+  about: Whether the company's identity provider can broker the access, so that its administrators decide and no employee has to consent.
+  document: authorization-server
+  fields: [authorization_grant_profiles_supported]
+  cites:
+    spec: mcp-enterprise-managed-authorization
+    revision: stable
+    section: "Implementation guide › For MCP Authorization Servers"
+- id: dpop-issued
+  name: Tokens bound to a key, when issued
+  about: Whether the authorization server issues tokens that are useless without the client's private key (DPoP).
+  document: authorization-server
+  fields: [dpop_signing_alg_values_supported]
+  cites: { spec: rfc9449, revision: rfc, section: "5.1. Authorization Server Metadata" }
+- id: dpop-accepted
+  name: Tokens bound to a key, when used
+  about: Whether the MCP server checks that binding, and whether it insists on it.
+  document: protected-resource
+  fields: [dpop_signing_alg_values_supported, dpop_bound_access_tokens_required]
+  cites: { spec: rfc9728, revision: rfc, section: "2. Protected Resource Metadata" }
+- id: token-in-query
+  name: Tokens in the address
+  about: Whether the server takes a token as part of the URL, where logs and browser histories keep it. MCP clients must not send it there.
+  document: protected-resource
+  fields: [bearer_methods_supported]
+  cites: { spec: rfc9728, revision: rfc, section: "2. Protected Resource Metadata" }
+- id: links
+  name: Documentation and terms
+  about: Whether the metadata links to documentation, a policy on the use of data, or terms of service.
+  document: protected-resource
+  fields: [resource_documentation, resource_policy_uri, resource_tos_uri]
+  cites: { spec: rfc9728, revision: rfc, section: "2. Protected Resource Metadata" }
+- id: server-card
+  name: Server Card
+  about: A public description of the server that a client can read before it connects. The scan looks at the address that MCP reserves for it.
+  document: server-card
+  fields: []
+  cites: { spec: mcp-server-card, revision: draft, section: "Hosted Server Card Location" }
+- id: ai-catalog
+  name: AI catalogue
+  about: A list of the MCP servers on a domain. The scan looks on the server's own host, not on the vendor's main domain.
+  document: ai-catalog
+  fields: []
+  cites: { spec: mcp-server-card, revision: draft, section: "AI Catalog › Well-Known URI" }

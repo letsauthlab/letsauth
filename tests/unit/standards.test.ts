@@ -84,6 +84,8 @@ const data: Dataset = {
   servers: [],
   observations: [],
   relations,
+  facts: [],
+  surfaces: [],
   scenarios: [],
   vulnerabilities: [],
 };
