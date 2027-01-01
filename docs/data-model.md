@@ -189,10 +189,10 @@ The answers over MCP (`active-scan`) add:
 
 | Field | Type | Notes |
 |---|---|---|
-| `requests` | list | At least one `{ method, answer }`, one per MCP method sent: `tools/list`, `HTTP 401` |
+| `requests` | list | At least one `{ method, answer }`, one per MCP method sent: `tools/list`, `HTTP 401`. Where a method was sent more than once, the answer that decided |
 | `declares` | object? | What the server says about itself in `server/discover` or `initialize`, under the specification's names: `supportedVersions`, `protocolVersion`, `capabilities` (`tools`, `resources`, `prompts`, `completions`, `logging`, `tasks`, and the ids of its `extensions`). Of its `instructions` only the length, `instructionsLength`. Missing when it did not introduce itself |
 | `malformed` | string[]? | As on a Document |
-| `lists` | object? | `tools`, `resources` and `prompts`, each `{ access }`: `open` (with `count`, `pages` and `bytes`), `empty` (a valid list without entries), `sign-in` (401 or 403), `unknown` (anything else) |
+| `lists` | object? | `tools`, `resources` and `prompts`, each `{ access }`: `open` (with `count`, `pages` and `bytes`, and `more: true` when the list goes on after the pages that were read), `empty` (a valid list without entries), `sign-in` (a 401, or a 403 with a `WWW-Authenticate` header), `unknown` (anything else, a bare 403 included) |
 | `tools` | Tool[]? | The tools of an open list, sorted by name |
 | `toolsLeftOut` | number? | Tools of that list that are not in `tools`, because their name has another form than the specification recommends or is used twice |
 
