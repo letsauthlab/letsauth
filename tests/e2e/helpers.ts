@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /** Fails on serious or critical axe violations (WCAG 2.2 AA tags). */
 export async function expectNoSeriousA11yViolations(page: Page) {
@@ -22,6 +22,19 @@ export async function expectNoSeriousA11yViolations(page: Page) {
  */
 export async function matrixReady(page: Page): Promise<void> {
   await page.locator("#matrix[data-enhanced]").waitFor({ state: "attached", timeout: 5000 });
+}
+
+/**
+ * Moves an element to a whole pixel before a screenshot of it alone. Table rows have fractional
+ * heights, so what stands below the matrix moves by part of a pixel with every server added, and
+ * the height of its screenshot then changes by one.
+ */
+export async function onWholePixel(locator: Locator): Promise<void> {
+  await locator.evaluate((el: HTMLElement) => {
+    const top = el.getBoundingClientRect().top + window.scrollY;
+    el.style.position = "relative";
+    el.style.top = `${Math.ceil(top) - top}px`;
+  });
 }
 
 /**
