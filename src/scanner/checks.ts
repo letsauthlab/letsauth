@@ -16,6 +16,7 @@ const EVIDENCE_MAX = 300;
 
 function httpWord(rec: RequestRecord | undefined): string {
   if (!rec) return "no request";
+  if (rec.withheld && rec.status === null) return `not requested (${rec.detail})`;
   if (rec.error === "refused") return `refused (${rec.detail})`;
   if (rec.status === null) return rec.error ?? "no response";
   if (rec.error === "server-error" || rec.error === "redirect" || rec.error === "too-large") {
@@ -240,6 +241,15 @@ const CHALLENGE_UNKNOWN = strategy(
   (probe) => {
     const rec = probe.challengeLast;
     const url = rec?.url ?? probe.target;
+    if (rec?.withheld) {
+      return unlessReached(
+        {
+          status: "unknown",
+          evidence: evidence(url, rec, "the challenge was not read, nothing to judge"),
+        },
+        probe.endpointRequests,
+      );
+    }
     if (probe.challengeOutcome === "error") {
       return unlessReached(
         {
@@ -380,7 +390,8 @@ export const CHECK_STRATEGIES: Record<string, readonly Strategy[]> = {
       "prm.invalid",
       "the required resource identifier matches the discovery route",
       (probe) =>
-        !probe.prm && probe.prmInvalid
+        // when robots.txt kept a better source back, the fallback says so
+        !probe.prm && probe.prmInvalid && !probe.prmLast?.withheld
           ? unlessReached(
               {
                 status: probe.prmOutcome === "error" ? "unknown" : "unsupported",
@@ -454,7 +465,8 @@ export const CHECK_STRATEGIES: Record<string, readonly Strategy[]> = {
       "challenge.scope",
       "the scope parameter of the 401 challenge, when the metadata names no scopes",
       (c, rec, probe) =>
-        c.scope && c.scope.length > 0
+        // metadata that robots.txt kept back is not metadata without scopes (028)
+        c.scope && c.scope.length > 0 && (probe.prm || !probe.prmLast?.withheld)
           ? unlessReached(
               fieldOutcome(
                 c.url,
@@ -474,13 +486,16 @@ export const CHECK_STRATEGIES: Record<string, readonly Strategy[]> = {
           evidence: evidence(
             prm.url,
             rec,
-            probe.as?.scopesSupported?.includes("offline_access")
-              ? "scopes_supported: absent; the authorization server offers offline_access, and whether this server requests it is not advertised"
-              : "scopes_supported: absent, so no scope is advertised to judge",
+            probe.challengeLast?.withheld
+              ? `scopes_supported: absent; the endpoint's challenge might name scopes and was ${httpWord(probe.challengeLast)}`
+              : probe.as?.scopesSupported?.includes("offline_access")
+                ? "scopes_supported: absent; the authorization server offers offline_access, and whether this server requests it is not advertised"
+                : "scopes_supported: absent, so no scope is advertised to judge",
           ),
         },
-        // the endpoint's challenge might have named the scopes
-        probe.endpointRequests,
+        // the endpoint's challenge might have named the scopes, and the evidence speaks of what the
+        // authorization server offers
+        [...probe.endpointRequests, ...asRequests(probe)],
       ),
     ),
     PRM_UNKNOWN,

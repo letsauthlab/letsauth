@@ -170,14 +170,14 @@ async function main(): Promise<number> {
   };
 
   await scanTargets(targets, {
-    scan: async (target, asCache) => {
+    scan: async (target, caches) => {
       const guarded = await guardUrl(target.url);
       if (!guarded.ok) throw new Error(`refused: ${guarded.reason}`);
       return scan({ url: guarded.url, serverId: target.id }, data, {
         fetcher,
         guard: guardUrl,
         now,
-        asCache,
+        ...caches,
       });
     },
     done: finish,

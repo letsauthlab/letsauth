@@ -137,16 +137,21 @@ For each new entry, all of these must hold:
    All entries of one run share one timestamp. When the description says the pull request also
    carries the observations of earlier ones, there are further, older timestamps, one for each
    earlier run (an earlier pull request can itself hold several runs); otherwise there is only one.
-4. `evidence` starts with an `https://` URL, then ` — `, then the HTTP status or a failure name,
-   then the deciding field, as `specs/004-scanner/data-model.md` describes. The URL's host is the
-   host of the server's `url` in `data/servers/<server>.yaml`, or the host of an issuer that an
-   earlier evidence string of the same run names (an `authorization_servers` value, a
-   `resource_metadata` pointer). Evidence is at most 300 characters.
+4. `evidence` starts with an `https://` URL, then ` — `, then the HTTP status, a failure name or
+   `not requested (robots.txt: …)`, then the deciding field, as `specs/004-scanner/data-model.md`
+   describes. The URL's host is the host of the server's `url` in `data/servers/<server>.yaml`, or
+   the host of an issuer that an earlier evidence string of the same run names (an
+   `authorization_servers` value, a `resource_metadata` pointer). Evidence is at most 300
+   characters.
 5. `status` is the one the decision table gives for that evidence. In particular:
    - `unsupported` only when the evidence shows a document was fetched (HTTP 2xx, or the definite
      4xx the table names) and the field is absent or wrong;
    - any failure (timeout, connection, TLS, 429, 5xx, refused redirect, not JSON, too large) is
      `unknown`, never `unsupported`;
+   - `not requested (robots.txt: …)` is `unknown` too: a rule for `letsauth-scanner` disallows the
+     URL, or the file could not be reached, so the scanner did not ask (spec 028). Such an entry
+     holds. So does `redirect (not followed to …: robots.txt: …)`. That it replaces a `supported` or
+     `unsupported` is intended; name it like any other regression;
    - `partial` only for `mcp.as.https`.
 
 Then look at each changed cell's history in the same file (the scanner's own previous

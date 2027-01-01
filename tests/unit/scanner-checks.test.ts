@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { currentRevision } from "@/lib/atlas";
 import { getDataset } from "@/lib/data";
 import { type CheckOutcome, PASSIVE_CHECKS, runChecks } from "@/scanner/checks";
+import { MAX_REQUESTS } from "@/scanner/discovery";
 import { type Fixture, recordingFetcher } from "@/scanner/fetch";
 import { type Guard, guardUrl } from "@/scanner/guard";
 import { probe } from "@/scanner/probe";
@@ -20,13 +21,29 @@ function fixture(name: string): Fixture {
   ) as Fixture;
 }
 
+/** The requests of a scan without those for robots.txt, each of which must have come first (028). */
+function afterRobots(requests: string[]): string[] {
+  const read = new Set<string>();
+  return requests.filter((line) => {
+    const { origin, pathname } = new URL(line.replace(/^POST /, ""));
+    if (pathname === "/robots.txt") {
+      expect(read.has(origin), `${origin}/robots.txt read twice`).toBe(false);
+      read.add(origin);
+      return false;
+    }
+    expect(read.has(origin), `${line} before the host's robots.txt`).toBe(true);
+    return true;
+  });
+}
+
 async function statuses(name: string, guard?: Guard) {
   const f = fixture(name);
   const fetcher = recordingFetcher(f);
   const p = await probe(f.target, { fetcher, guard });
   const out: Record<string, CheckOutcome> = {};
   for (const run of runChecks(p, features)) out[run.feature.id] = run.outcome;
-  return { probe: p, requests: fetcher.requests, out };
+  expect(fetcher.requests.length).toBeLessThanOrEqual(MAX_REQUESTS);
+  return { probe: p, requests: afterRobots(fetcher.requests), out };
 }
 
 const ENDPOINT = "https://mcp.example.com/mcp";

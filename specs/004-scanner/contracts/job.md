@@ -16,7 +16,7 @@ triggered by visitors (owner decision, 2026-10-14).
 | Environment | `SCANNER_REPO` (`letsauthlab/letsauth`), `SCANNER_BASE` (`main`) |
 | Secret | Preferred: `SCANNER_APP_ID` and `SCANNER_APP_PRIVATE_KEY` of the scanner's GitHub App; each run mints an installation token valid for one hour, limited to this repository with *Contents: write* and *Pull requests: write*, and commits and pull requests carry the App's bot identity. Fallback: `SCANNER_TOKEN`, a fine-grained token with the same scope. Stored as the job's secrets, never in the image or the repository |
 
-What one run does, in order (as of 027; `docs/scanner.md` has the details):
+What one run does, in order (as of 028; `docs/scanner.md` has the details):
 
 1. Lists the open scanner pull requests (a `scanner/` branch of this repository against the base
    branch) and merges each one that is ready, oldest first: opened by the scanner's App, only
@@ -28,9 +28,9 @@ What one run does, in order (as of 027; `docs/scanner.md` has the details):
    stuck and held pull requests over the clone, so the append rule compares with them too (018).
 3. Runs `pnpm scan --all --write --summary scan-summary.md`: every listed server that is not
    withdrawn, has an HTTP transport and is not listed as open or API-key, sequentially, with the
-   requests `docs/scanner.md` lists and no others, the authorization server metadata cached per
-   issuer. A server where a request failed on the way is scanned once more at the end. A server
-   that fails does not stop the run, and the failure never replaces an observation the scanner has.
+   requests `docs/scanner.md` lists and no others, none that a `robots.txt` rule naming the scanner
+   disallows (028), that file cached per host and the authorization server metadata per issuer. A server where
+   a request failed on the way is scanned once more at the end. A server that fails does not stop the run, and the failure never replaces an observation the scanner has.
 4. Takes the observations of the held pull requests back out.
 5. Runs `pnpm validate:data` and `pnpm check:append-only HEAD`; a failure aborts the run with
    exit 1 and nothing is pushed.

@@ -56,6 +56,29 @@ describe("a server that cannot be reached (spec 027)", () => {
     for (const c of r.checks) if (c.unreached) expect(c.status).toBe("unknown");
   });
 
+  it("does not reword an unknown because the authorization server is down", async () => {
+    const silent = structuredClone(fixture);
+    const doc = Object.entries(silent.responses);
+    for (const [url, r] of doc) {
+      const body = r.body as Record<string, unknown> | undefined;
+      if (url.includes("oauth-protected-resource")) delete body?.scopes_supported;
+      if (url.includes("oauth-authorization-server") && body)
+        body.scopes_supported = ["offline_access"];
+      if (r.headers?.["www-authenticate"]) r.headers["www-authenticate"] = "Bearer";
+    }
+    const look = (down: boolean) =>
+      scan({ url: silent.target, serverId: server.id }, base, {
+        fetcher: async (url, mode) =>
+          down && asOnly(url)
+            ? { url, kind: "error", status: null, error: "timeout", detail: "timed out" }
+            : recordingFetcher(silent)(url, mode),
+      });
+    const seen = await look(false);
+    const cell = seen.checks.find((c) => c.feature === "mcp.prm.no-offline-access");
+    expect(cell?.evidence).toContain("the authorization server offers offline_access");
+    expect(toAppend(await look(true), only(seen.observations))).toEqual([]);
+  });
+
   it("still records unknown for a cell it never observed", async () => {
     const r = await report(all);
     const out = toAppend(r, only([]));

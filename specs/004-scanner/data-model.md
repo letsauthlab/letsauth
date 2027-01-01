@@ -49,6 +49,11 @@ row (the `scope` parameter of the same 401), the scope fallbacks of `mcp.prm.no-
 above, and the `via` field naming the strategy that decided each cell. Every check is an ordered
 list of strategies ending in a fallback that always decides.
 
+Added by 028 (`specs/028-robots-txt/spec.md`): a request that a rule naming the scanner in the
+host's `robots.txt` disallows, or whose `robots.txt` cannot be reached, is not sent, and a redirect
+to such a URL is not followed. For the table this is `err(x)`, so the cells that need it are `unknown`, never `unsupported`. It also ends
+the search: later locations, the ladder's `POST` and the challenge's scopes do not stand in for it.
+
 A check for a passive feature that this table does not cover fails the run with a message naming
 the feature, so a new passive feature cannot be silently skipped (research R5).
 
@@ -63,7 +68,7 @@ the feature, so a new passive feature cannot be silently skipped (research R5).
 | `method` | `passive-scan` |
 | `observedAt` | the run's start time, one timestamp per run, ISO 8601 UTC |
 | `observedBy` | `scanner@<version>` |
-| `evidence` | `<url> — HTTP <status>; <field>: <value>` where `url` is the document that decided the status (or the last location tried), `status` the HTTP status or the failure name (`timeout`, `connection`, `tls`, `redirect`, `not-json`, `too-large`), and the rest names the deciding field and its value or `absent`. No timestamp, no request id. At most 300 characters; longer values are cut with `…`. |
+| `evidence` | `<url> — HTTP <status>; <field>: <value>` where `url` is the document that decided the status (or the last location tried), `status` the HTTP status, the failure name (`timeout`, `connection`, `tls`, `redirect`, `not-json`, `too-large`) or `not requested (robots.txt: <rule or failure>)`, and the rest names the deciding field and its value or `absent`. No timestamp, no request id. At most 300 characters; longer values are cut with `…`. |
 
 ### Append rule
 

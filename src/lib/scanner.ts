@@ -143,11 +143,15 @@ export function reportFromView(view: ScanView, generatedAt = new Date().toISOStr
 export interface LadderLine {
   method: "GET" | "POST";
   url: string;
-  /** The answer as the evidence words it: `HTTP 200`, `HTTP 302, redirect`, `timeout`. */
+  /**
+   * The answer as the evidence words it: `HTTP 200`, `HTTP 302, redirect`, `timeout`, or
+   * `not requested, robots.txt` for a request the host's rules kept back (028).
+   */
   answer: string;
   /**
    * What the checks read from the answer: the endpoint's status and challenge header, a
-   * document's fields by name, or `status` when nothing more was read.
+   * document's fields by name, `status` when nothing more was read, or `nothing` when the
+   * request was not sent.
    */
   read: string[];
 }
@@ -156,7 +160,8 @@ const EVIDENCE = /^(https:\/\/\S+) — ([^;]+?)(?:; (.*))?$/s;
 /** A field a check names first in its note: `issuer: …`, `scopes_supported without …`. */
 const FIELD = /^(WWW-Authenticate|issuer|resource|[a-z]+(?:_[a-z]+)+)(?=[: ])/;
 /** The endpoint ladder in words, as checks.ts writes it: `GET HTTP 405, POST HTTP 400`. */
-const LADDER_STEP = /\b(GET|POST) (HTTP \d{3}|[a-z-]+)/g;
+const LADDER_STEP = /\b(GET|POST) (HTTP \d{3}|not requested|[a-z-]+)/g;
+const NOT_REQUESTED = "not requested";
 
 const sameUrl = (a: string, b: string) => {
   try {
@@ -224,13 +229,12 @@ export function requestLadder(view: ScanView): LadderLine[] {
         (a.method === b.method ? 0 : a.method === "GET" ? -1 : 1) ||
         a.order - b.order,
     )
-    .map(({ method, url, answer, read }) => ({
-      method,
-      url,
-      answer,
-      read:
-        read.length > 0 ? read : sameUrl(url, target) ? ["status", "WWW-Authenticate"] : ["status"],
-    }));
+    .map(({ method, url, answer, read }) => {
+      if (answer === NOT_REQUESTED)
+        return { method, url, answer: `${NOT_REQUESTED}, robots.txt`, read: ["nothing"] };
+      const fields = sameUrl(url, target) ? ["status", "WWW-Authenticate"] : ["status"];
+      return { method, url, answer, read: read.length > 0 ? read : fields };
+    });
 }
 
 /** The requirements the scanner does not judge (active or manual), for the report page's note. */
