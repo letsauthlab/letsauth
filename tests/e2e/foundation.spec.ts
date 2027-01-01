@@ -190,14 +190,20 @@ test.describe("foundation pages", () => {
     await expectNoSeriousA11yViolations(page);
   });
 
-  test("security.txt names a contact and a future expiry (RFC 9116)", async ({ request }) => {
-    const res = await request.get("/.well-known/security.txt");
-    expect(res.ok()).toBe(true);
-    const body = await res.text();
-    expect(body).toContain(`Contact: mailto:${OPERATOR.email}`);
-    const expires = body.match(/^Expires: (.+)$/m)?.[1];
-    expect(expires && Date.parse(expires) > Date.now()).toBe(true);
-  });
+  for (const [file, rfc] of [
+    ["security.txt", "RFC 9116"],
+    ["probing.txt", "RFC 9511"],
+  ]) {
+    test(`${file} names a contact and a future expiry (${rfc})`, async ({ request }) => {
+      const res = await request.get(`/.well-known/${file}`);
+      expect(res.ok()).toBe(true);
+      const body = await res.text();
+      expect(body).toContain(`Contact: mailto:${OPERATOR.email}`);
+      expect(body).toContain(`Canonical: https://www.letsauth.eu/.well-known/${file}`);
+      const expires = body.match(/^Expires: (.+)$/m)?.[1];
+      expect(expires && Date.parse(expires) > Date.now()).toBe(true);
+    });
+  }
 
   test("the share image the pages point to exists", async ({ page, request }) => {
     await page.goto("/");

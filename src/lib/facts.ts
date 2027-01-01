@@ -216,13 +216,26 @@ interface McpReading extends FactReading {
   request: string;
 }
 
-/** The request in which the server said who it is, whichever era it speaks. */
+/** The request in which the server said who it is, whichever revision it speaks. */
 const introduction = (record: ProtocolSurface) =>
   record.requests.find(
-    (r) =>
-      (r.method === "server/discover" || r.method === "initialize") &&
-      r.answer.startsWith("HTTP 200"),
+    // an error may come with HTTP 200 as well, and the answer then says so after it
+    (r) => (r.method === "server/discover" || r.method === "initialize") && r.answer === "HTTP 200",
   )?.method ?? "server/discover";
+
+/**
+ * Why nobody knows who may read the tools: the answer to the list, unless that asked for a sign-in and
+ * another way in was left open.
+ */
+const reason = ({ requests }: ProtocolSurface): string => {
+  const list = requests.find((r) => r.method === "tools/list");
+  const other = requests
+    .filter((r) => r.method !== "tools/list" && !/^HTTP (200|202|401)$/.test(r.answer))
+    .at(-1);
+  return list?.answer === "HTTP 401" && other
+    ? `${list.answer}, and ${other.method}: ${other.answer}`
+    : (list?.answer ?? "not asked");
+};
 
 const fromDeclared =
   (read: (declares: NonNullable<ProtocolSurface["declares"]>) => FactReading) =>
@@ -288,14 +301,19 @@ export const MCP_READERS: Record<string, (record: ProtocolSurface) => McpReading
       ? { answer: "yes", words: plural(n, "character"), note: "The atlas does not copy the text." }
       : { answer: "not-stated", note: "The server sent none." },
   ),
-  "tools-visible": ({ lists, requests }) => {
-    const access = lists?.tools?.access;
+  "tools-visible": (record) => {
+    const access = record.lists?.tools?.access;
     if (!access) return undefined;
-    const answer = requests.find((r) => r.method === "tools/list")?.answer;
+    const answer = reason(record);
     const request = "tools/list";
     switch (access) {
       case "open":
-        return { answer: "yes", words: "Yes", note: "The server lists them to anyone.", request };
+        return {
+          answer: "yes",
+          words: "Yes",
+          note: "The server lists them to anyone. With an account the list may be longer, and calling a tool may need one.",
+          request,
+        };
       case "empty":
         return { answer: "no", words: "No", note: "The list is there, but it is empty.", request };
       case "sign-in":
@@ -316,10 +334,12 @@ export const MCP_READERS: Record<string, (record: ProtocolSurface) => McpReading
     const left = toolsLeftOut
       ? ` ${toolsLeftOut} left out below: the name has another form than the specification recommends, or is used twice.`
       : "";
+    // the list goes on after the pages that were read, so this is the least it has (024)
+    const more = tools.more ? " The list goes on after that." : "";
     return {
       answer: "yes",
-      words: plural(tools.count, "tool"),
-      note: `${size(tools.bytes)}${pages}.${left}`,
+      words: `${tools.more ? "At least " : ""}${plural(tools.count, "tool")}`,
+      note: `${size(tools.bytes)}${pages}.${more}${left}`,
       request: "tools/list",
     };
   },

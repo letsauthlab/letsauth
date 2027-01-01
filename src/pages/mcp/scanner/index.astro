@@ -5,6 +5,7 @@ import { currentRevision } from "@/lib/atlas";
 import { getDataset } from "@/lib/data";
 import { passiveChecks, scannerFacts, scannerIndex, unscannedFeatures } from "@/lib/scanner";
 import { MAX_ISSUERS, MAX_REQUESTS, MAX_REQUESTS_PER_ISSUER } from "@/scanner/discovery";
+import { MAX_ANSWER_MS, MAX_MESSAGES, MAX_PAGES } from "@/scanner/mcp-steps";
 import { SUMMARY_RULE } from "@/scanner/summary";
 import { aiCatalogUrl, serverCardUrl, wellKnownAsUrls, wellKnownPrmUrls } from "@/scanner/urls";
 import { SCANNER_NAME, USER_AGENT } from "@/scanner/version";
@@ -65,6 +66,36 @@ const ladder = [
     url: aiCatalogUrl(example.server),
     note: "the AI catalogue of the server's own host; its entries are not followed",
   },
+];
+
+// The anonymous probe (024), in the order a client that speaks both kinds of revision asks.
+const questions = [
+  {
+    verb: "POST",
+    method: "server/discover",
+    note: "which revisions the server speaks and what it offers; a client may ask this before anything else",
+  },
+  {
+    verb: "POST",
+    method: "tools/list",
+    note: `the names of its tools, up to ${MAX_PAGES} pages, and the first page once more to compare the order`,
+  },
+  {
+    verb: "POST",
+    method: "initialize, notifications/initialized",
+    note: "if the server does not know the questions above: the handshake of earlier revisions, then the same list",
+  },
+  {
+    verb: "POST",
+    method: "prompts/list, resources/list",
+    note: "if the server says that it has them: the first page",
+  },
+  {
+    verb: "POST",
+    method: "subscriptions/listen",
+    note: `if the server says that it announces a changed tool list: whether it confirms that, for at most ${MAX_ANSWER_MS / 1000} seconds; in earlier revisions a GET`,
+  },
+  { verb: "DELETE", method: "the session", note: "if an earlier server opened one" },
 ];
 ---
 
@@ -178,6 +209,42 @@ const ladder = [
       </div>
     </section>
 
+    <section class="how" id="over-mcp" aria-labelledby="over-mcp-title">
+      <h2 id="over-mcp-title">What it can ask over MCP</h2>
+      <p class="how__lede">
+        No public document says which revisions a server speaks, or whether it shows its tools to a
+        client without an account. A second step asks the server itself, the way every client does
+        when it connects. Today only a contributor starts it, by hand
+        and for servers they name. The weekly scan does not include it yet.
+      </p>
+      <div class="explainer ladder">
+        <ol class="transcript transcript--asks" aria-label="The questions over MCP, in order">
+          {questions.map((line) => (
+            <li>
+              <span class="transcript__method">{line.verb}</span>
+              <span class="transcript__url">{line.method}</span>
+              <span class="transcript__note">{line.note}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <p class="how__after">
+        At most {MAX_MESSAGES} requests, one after the other, and three for a server that asks for a
+        sign-in, because the questions end there. These methods are the only ones the scanner can send:
+        it calls no tool, fetches no prompt and reads no resource. It has no account and sends no
+        credentials. An HTTP 429 ends the questions for that run. After any other failure on the way
+        it asks once more at the end.
+      </p>
+      <p class="how__after">
+        The answers show on the server's page under "What it offers". The atlas keeps what the server
+        declares, and of each tool the name, the hints and a digest that tells when it changed. It
+        does not keep descriptions or other texts (<a
+          href={`${repo}/blob/main/specs/024-anonymous-probe/spec.md`}
+          rel="noopener">why it asks, and how it judges</a>). <a
+          href="/.well-known/probing.txt">probing.txt</a> names a contact.
+      </p>
+    </section>
+
     <section class="where" aria-labelledby="where-title">
       <h2 id="where-title">Where the results show</h2>
       <p>
@@ -203,7 +270,8 @@ const ladder = [
         </p>
         <pre tabindex="0"><code>pnpm scan https://mcp.example.com/mcp   # any server, nothing written
 pnpm scan notion                        # a listed server by id
-pnpm scan notion --write                # append what the scheduled run would</code></pre>
+pnpm scan notion --write                # append what the scheduled run would
+pnpm scan notion --level anonymous      # then ask the server over MCP as well</code></pre>
         <p>
           <code>--write</code> appends observations to <code>data/observations/&lt;id&gt;.yaml</code> and
           a surface record to <code>data/surfaces/&lt;id&gt;.yaml</code>, following the same append
@@ -237,11 +305,13 @@ pnpm scan notion --write                # append what the scheduled run would</c
           <a href="https://www.rfc-editor.org/rfc/rfc9309#section-2.2.1" rel="noopener">RFC 9309</a>{" "}
           asks that of crawlers (<a
             href={`${repo}/blob/main/specs/028-robots-txt/spec.md`}
-            rel="noopener">why</a>). To leave the atlas as well,{" "}
+            rel="noopener">why</a>). A rule for the path of your endpoint alone keeps the scanner away
+          from the endpoint, the <a href="#over-mcp">questions over MCP</a> included, and leaves it
+          the metadata documents. To leave the atlas as well,{" "}
           <a href={issue} rel="noopener">withdraw the server</a>; a withdrawn server is never
-          contacted again. The scanner only reads what a server publishes for every client: its
-          metadata documents, its Server Card and catalogue, and the challenge it sends to anyone
-          without a token.
+          contacted again. The scanner only reads what a server tells every client: its
+          metadata documents, its Server Card and catalogue, and what it answers to anyone without
+          a token.
         </p>
       </section>
     </div>
@@ -281,6 +351,10 @@ pnpm scan notion --write                # append what the scheduled run would</c
     white-space: normal;
     overflow-wrap: anywhere;
     margin-bottom: var(--space-2);
+  }
+  /* room for DELETE */
+  .ladder .transcript--asks > li {
+    grid-template-columns: 6.5ch minmax(0, 1fr);
   }
   .ladder .transcript > li:last-child {
     margin-bottom: 0;

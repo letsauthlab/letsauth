@@ -547,7 +547,7 @@ const classes = [
             ))}
             {id === "offers" && answers?.tools && (
               <details class="tools" data-tools>
-                <summary>The {plural(answers.tools.length, "tool")} by name</summary>
+                <summary>{plural(answers.tools.length, "tool")} by name</summary>
                 <ul role="list">
                   {answers.tools.map((tool) => {
                     const hint = toolHint(tool);

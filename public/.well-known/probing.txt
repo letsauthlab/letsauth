@@ -1,0 +1,7 @@
+# Who sends these requests, and why (RFC 9511).
+# What is sent, what is kept and how to opt out: https://letsauth.eu/mcp/scanner/
+Canonical: https://www.letsauth.eu/.well-known/probing.txt
+Contact: mailto:letsauth@janbrennenstuhl.eu
+Expires: 2027-10-14T00:00:00.000Z
+Preferred-Languages: en, de
+Description: letsauth-scanner reads the public authorization metadata of the MCP servers listed on letsauth.eu and may ask them, without an account, what they offer. It calls no tool. To opt out, name letsauth-scanner in robots.txt.
