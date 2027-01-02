@@ -1,0 +1,22 @@
+id: google-developer-knowledge
+name: "Google Developer Knowledge"
+vendor: "Google"
+url: https://developerknowledge.googleapis.com/mcp
+homepage: https://developers.google.com/knowledge
+transport: streamable-http
+listed: public-directory
+source: https://registry.modelcontextprotocol.io/v0.1/servers/com.googleapis.developerknowledge%2Fmcp/versions/latest
+access:
+  class: public
+  method: manual
+  evidence: "https://developers.google.com/knowledge/mcp — Anyone can connect without a Google Cloud project, at a lower rate limit shared per IP address."
+  observedAt: 2027-01-02T13:20:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+auth:
+  class: none
+  method: manual
+  evidence: "https://developers.google.com/knowledge/mcp — Two of the three tools work without credentials; answer_query needs an API key or OAuth with a Google Cloud project."
+  observedAt: 2027-01-02T13:20:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+notes: >
+  Open and signed-in access side by side, at one address.

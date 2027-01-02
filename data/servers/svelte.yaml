@@ -1,0 +1,19 @@
+id: svelte
+name: "Svelte"
+url: https://mcp.svelte.dev/mcp
+homepage: https://svelte.dev
+transport: streamable-http
+listed: public-directory
+source: https://registry.modelcontextprotocol.io/v0.1/servers/dev.svelte%2Fmcp/versions/latest
+access:
+  class: public
+  method: manual
+  evidence: "https://svelte.dev/docs/ai/remote-setup — Any client connects with the server URL; no account is mentioned."
+  observedAt: 2027-01-02T13:20:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+auth:
+  class: none
+  method: manual
+  evidence: "https://svelte.dev/docs/ai/remote-setup — The client configuration is the server URL alone; no key, header or sign-in step is documented."
+  observedAt: 2027-01-02T13:20:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"

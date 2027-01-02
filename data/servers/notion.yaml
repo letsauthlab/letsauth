@@ -1,8 +1,8 @@
 id: notion
 name: "Notion"
-url: https://mcp.notion.com/sse
+url: https://mcp.notion.com/mcp
 homepage: https://notion.so
-transport: sse
+transport: streamable-http
 listed: public-directory
 source: https://github.com/jaw9c/awesome-remote-mcp-servers
 access:

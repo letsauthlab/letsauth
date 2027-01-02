@@ -1,9 +1,9 @@
 id: monday-com
 name: "monday.com"
 vendor: "monday MCP"
-url: https://mcp.monday.com/sse
+url: https://mcp.monday.com/mcp
 homepage: https://github.com/mondaycom/mcp
-transport: sse
+transport: streamable-http
 listed: public-directory
 source: https://github.com/jaw9c/awesome-remote-mcp-servers
 access:
@@ -15,6 +15,6 @@ access:
 auth:
   class: oauth
   method: manual
-  evidence: "https://developer.monday.com/api-reference/docs/integrate-with-monday-mcp — OAuth 2.0 authorization code (own app or dynamic client registration); a personal API token as bearer is also accepted. Note the listed /sse endpoint is deprecated in favour of /mcp."
-  observedAt: 2026-10-17T20:00:00Z
+  evidence: "https://developer.monday.com/api-reference/docs/integrate-with-monday-mcp — OAuth 2.0 (own app or dynamic client registration); a personal API token as bearer is also accepted. The hosted server speaks Streamable HTTP at /mcp only; /sse is no longer supported."
+  observedAt: 2027-01-02T13:20:00Z
   observedBy: "jbspeakr (documentation pass with Claude Code)"

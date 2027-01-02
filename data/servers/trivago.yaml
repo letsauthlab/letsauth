@@ -1,0 +1,19 @@
+id: trivago
+name: "trivago"
+url: https://mcp.trivago.com/mcp
+homepage: https://www.trivago.com
+transport: streamable-http
+listed: public-directory
+source: https://registry.modelcontextprotocol.io/v0.1/servers/com.trivago.mcp%2Fmcp/versions/latest
+access:
+  class: public
+  method: manual
+  evidence: "https://mcp.trivago.com/docs — Free to add to any MCP client; no account is mentioned."
+  observedAt: 2027-01-02T13:20:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+auth:
+  class: none
+  method: manual
+  evidence: "https://mcp.trivago.com/docs — No API key and no configuration."
+  observedAt: 2027-01-02T13:20:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"

@@ -21,7 +21,8 @@ export type AccessClass = z.infer<typeof accessClass>;
 /**
  * How the endpoint authenticates clients (009). `oauth`: an OAuth 2.x authorization obtained
  * through the server's authorization server. `api-key`: a static credential the user pastes into
- * the client. `none`: no authentication. `unknown`: not yet established.
+ * the client. `none`: it answers a client without credentials, also when a sign-in adds to what it
+ * offers. `unknown`: not yet established.
  */
 export const authClass = z.enum(["oauth", "api-key", "none", "unknown"]);
 export type AuthClass = z.infer<typeof authClass>;

@@ -1,8 +1,8 @@
 id: wix
 name: "Wix"
-url: https://mcp.wix.com/sse
+url: https://mcp.wix.com/mcp
 homepage: https://wix.com
-transport: sse
+transport: streamable-http
 listed: public-directory
 source: https://github.com/jaw9c/awesome-remote-mcp-servers
 access:
@@ -14,6 +14,6 @@ access:
 auth:
   class: oauth
   method: manual
-  evidence: "https://dev.wix.com/docs/overview/ai-the-wix-platform/the-wix-mcp — By default the agent authenticates through the Wix account; an API key plus wix-account-id header is also accepted. The listed /sse path is superseded by /mcp."
-  observedAt: 2026-10-17T20:00:00Z
+  evidence: "https://dev.wix.com/docs/overview/ai-the-wix-platform/the-wix-mcp — By default the agent authenticates through the Wix account; an API key plus wix-account-id header is also accepted. The server URL is /mcp."
+  observedAt: 2027-01-02T13:20:00Z
   observedBy: "jbspeakr (documentation pass with Claude Code)"

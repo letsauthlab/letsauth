@@ -1,0 +1,19 @@
+id: manifold
+name: "Manifold"
+url: https://api.manifold.markets/v0/mcp
+homepage: https://manifold.markets
+transport: streamable-http
+listed: public-directory
+source: https://github.com/jaw9c/awesome-remote-mcp-servers
+access:
+  class: public
+  method: manual
+  evidence: "https://manifold.markets/post/manifold-launches-mcp-server-for-cl — Anyone can add the server by its URL; it is read-only."
+  observedAt: 2027-01-02T13:20:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+auth:
+  class: none
+  method: manual
+  evidence: "https://manifold.markets/post/manifold-launches-mcp-server-for-cl — The URL is all a client needs; no key or sign-in step is documented."
+  observedAt: 2027-01-02T13:20:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"

@@ -1,8 +1,8 @@
 id: square
 name: "Square"
-url: https://mcp.squareup.com/sse
+url: https://mcp.squareup.com/mcp
 homepage: https://square.com
-transport: sse
+transport: streamable-http
 listed: public-directory
 source: https://github.com/jaw9c/awesome-remote-mcp-servers
 access:
@@ -14,6 +14,6 @@ access:
 auth:
   class: oauth
   method: manual
-  evidence: "https://developer.squareup.com/docs/mcp — OAuth login with granular scopes and no manual token management; the listed /sse endpoint is still served but /mcp is current."
-  observedAt: 2026-10-17T20:00:00Z
+  evidence: "https://developer.squareup.com/docs/mcp — OAuth login with granular scopes and no manual token management; the server is hosted at /mcp."
+  observedAt: 2027-01-02T13:20:00Z
   observedBy: "jbspeakr (documentation pass with Claude Code)"

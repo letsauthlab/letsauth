@@ -1,0 +1,20 @@
+id: astro-docs
+name: "Astro Docs"
+vendor: "Astro"
+url: https://mcp.docs.astro.build/mcp
+homepage: https://docs.astro.build
+transport: streamable-http
+listed: public-directory
+source: https://github.com/jaw9c/awesome-remote-mcp-servers
+access:
+  class: public
+  method: manual
+  evidence: "https://docs.astro.build/en/guides/build-with-ai/ — A free remote server for the public Astro documentation; no account is mentioned."
+  observedAt: 2027-01-02T13:20:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+auth:
+  class: none
+  method: manual
+  evidence: "https://docs.astro.build/en/guides/build-with-ai/ — The client configuration is the server URL alone; no key, header or sign-in step is documented."
+  observedAt: 2027-01-02T13:20:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"

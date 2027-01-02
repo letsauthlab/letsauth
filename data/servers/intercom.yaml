@@ -1,8 +1,8 @@
 id: intercom
 name: "Intercom"
-url: https://mcp.intercom.com/sse
+url: https://mcp.intercom.com/mcp
 homepage: https://intercom.com
-transport: sse
+transport: streamable-http
 listed: public-directory
 source: https://github.com/jaw9c/awesome-remote-mcp-servers
 access:
@@ -14,6 +14,6 @@ access:
 auth:
   class: oauth
   method: manual
-  evidence: "https://developers.intercom.com/docs/guides/mcp — OAuth with consent page and dynamic client registration is recommended; an Intercom API token as bearer is also accepted."
-  observedAt: 2026-10-17T20:00:00Z
+  evidence: "https://developers.intercom.com/docs/guides/mcp — OAuth with a consent page is recommended; an Intercom API token as bearer is also accepted. /mcp is the recommended endpoint for US-hosted workspaces, /sse is deprecated, and EU-hosted workspaces use mcp.eu.intercom.com."
+  observedAt: 2027-01-02T13:20:00Z
   observedBy: "jbspeakr (documentation pass with Claude Code)"

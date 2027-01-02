@@ -1,0 +1,22 @@
+id: openzeppelin-contracts
+name: "OpenZeppelin Contracts"
+vendor: "OpenZeppelin"
+url: https://mcp.openzeppelin.com/contracts/solidity/mcp
+homepage: https://mcp.openzeppelin.com
+transport: streamable-http
+listed: public-directory
+source: https://github.com/jaw9c/awesome-remote-mcp-servers
+access:
+  class: public
+  method: manual
+  evidence: "https://www.openzeppelin.com/llms.txt — Any MCP client connects to the hosted server; no account is mentioned."
+  observedAt: 2027-01-02T13:20:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+auth:
+  class: none
+  method: manual
+  evidence: "https://www.openzeppelin.com/llms.txt — Streamable HTTP, no auth."
+  observedAt: 2027-01-02T13:20:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+notes: >
+  This is the server for Solidity. OpenZeppelin runs one for each contract language at the same host.
