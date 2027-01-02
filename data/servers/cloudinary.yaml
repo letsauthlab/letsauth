@@ -1,8 +1,8 @@
 id: cloudinary
 name: "Cloudinary"
-url: https://asset-management.mcp.cloudinary.com/sse
+url: https://asset-management.mcp.cloudinary.com/mcp
 homepage: https://cloudinary.com
-transport: sse
+transport: streamable-http
 listed: public-directory
 source: https://github.com/jaw9c/awesome-remote-mcp-servers
 access:
@@ -14,6 +14,6 @@ access:
 auth:
   class: oauth
   method: manual
-  evidence: "https://asset-management.mcp.cloudinary.com/ — OAuth 2.0 is the default when no headers are sent; API key, secret and cloud name can be passed in a cloudinary-url header instead."
-  observedAt: 2026-10-17T20:00:00Z
+  evidence: "https://asset-management.mcp.cloudinary.com/ — OAuth 2.0 is the default when no headers are sent; API key, secret and cloud name can be passed in a cloudinary-url header instead. /mcp is the recommended endpoint and /sse is deprecated."
+  observedAt: 2027-01-02T13:20:00Z
   observedBy: "jbspeakr (documentation pass with Claude Code)"

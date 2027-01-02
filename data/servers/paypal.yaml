@@ -1,8 +1,8 @@
 id: paypal
 name: "PayPal"
-url: https://mcp.paypal.com/sse
+url: https://mcp.paypal.com/http
 homepage: https://paypal.com
-transport: sse
+transport: streamable-http
 listed: public-directory
 source: https://github.com/jaw9c/awesome-remote-mcp-servers
 access:
@@ -14,8 +14,8 @@ access:
 auth:
   class: oauth
   method: manual
-  evidence: "https://developer.paypal.com/ai-tools/mcp-server — Browser login and consent on first connection, or an OAuth client-credentials access token from the developer dashboard passed as bearer."
-  observedAt: 2026-10-17T20:00:00Z
+  evidence: "https://developer.paypal.com/ai-tools/mcp-server — Browser login and consent on first connection, or an OAuth client-credentials access token from the developer dashboard passed as bearer. Streamable HTTP is documented at /http, SSE at /sse."
+  observedAt: 2027-01-02T13:20:00Z
   observedBy: "jbspeakr (documentation pass with Claude Code)"
 notes: >
   The vendor's MCP page documents connecting with the account's own REST client ID and secret sent

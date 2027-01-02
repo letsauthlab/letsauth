@@ -1,0 +1,21 @@
+id: firecrawl
+name: "Firecrawl"
+url: https://mcp.firecrawl.dev/v2/mcp
+homepage: https://www.firecrawl.dev
+transport: streamable-http
+listed: public-directory
+source: https://registry.modelcontextprotocol.io/v0.1/servers/io.github.firecrawl%2Ffirecrawl-mcp-server/versions/latest
+access:
+  class: public
+  method: manual
+  evidence: "https://docs.firecrawl.dev/mcp-server/keyless — No account is needed for search, scrape and parse, within daily limits; an account opened by self-service unlocks the other tools."
+  observedAt: 2027-01-02T13:20:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+auth:
+  class: none
+  method: manual
+  evidence: "https://docs.firecrawl.dev/mcp-server/keyless — A connection without a key gets three tools; an API key as bearer on the same endpoint gets the full set."
+  observedAt: 2027-01-02T13:20:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+notes: >
+  Open and signed-in access side by side: https://mcp.firecrawl.dev/v2/mcp-oauth is a second address that signs in with OAuth.

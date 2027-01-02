@@ -27,13 +27,18 @@ Around it
 - [x] One run against local servers built with the official SDKs.
 - [x] Review instructions and their compiled workflow.
 - [x] `docs/scanner.md` and the documents that name the scanner's commands; roadmap and plan status.
-- [ ] First results: the maintainer runs the command on AWS Knowledge, Hugging Face and Microsoft Learn, and
-  opens a pull request with the records.
+- [ ] First results: the maintainer runs the command on AWS Knowledge, Hugging Face, Microsoft Learn and, with
+  its new address, DeepWiki, and opens a pull request with the records.
 
 ## Step 2: more servers
 
-- [ ] Listed servers still entered under an old `/sse` address move to their current one.
-- [ ] At least ten first-party servers with an open tool list, or one that mixes open tools with a sign-in.
+- [x] Listed servers still entered under an old `/sse` address move to their current one: Asana, Cloudinary,
+  DeepWiki, Intercom, monday.com, Notion, PayPal, Square, Webflow and Wix.
+- [x] At least ten first-party servers with an open tool list, or one that mixes open tools with a sign-in.
+  Open: Astro Docs, Cloudflare Docs, Ferryhopper, Manifold, OpenZeppelin Contracts, Svelte and trivago. Mixed:
+  Context7, Exa, Firecrawl and Google Developer Knowledge. That is what their vendors document; the probe
+  will say what they answer.
+- [x] The listing rules in `docs/atlas-maintenance.md` take in open and mixed servers.
 
 ## Step 3: the weekly job
 

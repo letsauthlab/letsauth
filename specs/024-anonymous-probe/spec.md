@@ -4,8 +4,8 @@ Owner request, 2027-01-01: start with step 3 of the plan in
 `docs/research/2026-12-mcp-investigations.md`.
 
 **Status:** the owner settled the three decisions below and approved the first of the
-[three steps](#in-three-steps) on 2027-01-01. It is built (`plan.md`, `tasks.md`), and no server has been
-asked yet. Steps 2 and 3 are open.
+[three steps](#in-three-steps) on 2027-01-01 and the second on 2027-01-02. Both are built (`plan.md`,
+`tasks.md`), and no server has been asked yet. Step 3 is open.
 
 ## Problem
 
@@ -147,8 +147,9 @@ Each is a pull request of its own. The scheduled job comes last, so that a perso
 ## Out of scope
 
 - Calling a tool, also one that does not exist, to see whether calls need an account.
-- The older HTTP+SSE transport, deprecated since 2025-03-26. Ten listed servers are entered with it. They are
-  asked like all others, because that is how a client finds out. Where they do not answer, the record says so.
+- The older HTTP+SSE transport, deprecated since 2025-03-26. Ten listed servers were entered with it until
+  step 2 moved them to the address their vendor names today. A server entered with it is asked like all
+  others, because that is how a client finds out. Where it does not answer, the record says so.
 - `resources/templates/list`. Nothing in the atlas would use it.
 - Whether a change is really announced. With a digest per tool, two records can show later that a list changed.
 - Any view with an account (spec 025).

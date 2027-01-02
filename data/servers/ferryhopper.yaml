@@ -1,0 +1,19 @@
+id: ferryhopper
+name: "Ferryhopper"
+url: https://mcp.ferryhopper.com/mcp
+homepage: https://www.ferryhopper.com
+transport: streamable-http
+listed: public-directory
+source: https://github.com/jaw9c/awesome-remote-mcp-servers
+access:
+  class: public
+  method: manual
+  evidence: "https://ferryhopper.github.io/fh-mcp/ — Any client connects with the server URL; all tools are read-only."
+  observedAt: 2027-01-02T13:20:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+auth:
+  class: none
+  method: manual
+  evidence: "https://ferryhopper.github.io/fh-mcp/ — The server needs no API key. It asks every client to send its name and version, for support and logs and not to grant access."
+  observedAt: 2027-01-02T13:20:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"

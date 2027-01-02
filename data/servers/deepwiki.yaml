@@ -1,9 +1,9 @@
 id: deepwiki
 name: "DeepWiki"
 vendor: "Devin"
-url: https://mcp.deepwiki.com/sse
+url: https://mcp.deepwiki.com/mcp
 homepage: https://devin.ai/
-transport: sse
+transport: streamable-http
 listed: public-directory
 source: https://github.com/jaw9c/awesome-remote-mcp-servers
 access:
@@ -15,6 +15,6 @@ access:
 auth:
   class: none
   method: manual
-  evidence: "https://docs.devin.ai/work-with-devin/deepwiki-mcp — No authentication; private repositories use the separate mcp.devin.ai server with a Devin API key."
-  observedAt: 2026-10-17T20:00:00Z
+  evidence: "https://docs.devin.ai/work-with-devin/deepwiki-mcp — No authentication; private repositories use the separate mcp.devin.ai server with a Devin API key. /mcp is the recommended endpoint and /sse is being deprecated."
+  observedAt: 2027-01-02T13:20:00Z
   observedBy: "jbspeakr (documentation pass with Claude Code)"

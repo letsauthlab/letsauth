@@ -115,18 +115,24 @@ builds on, profiles or replaces, in the row of its publishing body.
   such as an API key. With `auth: api-key` or `auth: none` the scan writes no observations, only what
   the server declares, and its summary reads "No OAuth". When a run summary says that the scan
   contradicts the class, check the page and correct the file, not the observations.
+- A server that answers a client without credentials is `auth: none`, also when a sign-in or a key adds
+  tools or raises a limit. Say so in `evidence`, and in `notes` where the sign-in has an address of its own.
+  The run summary may then say that the answer suggests OAuth; that is expected.
 - `transport: stdio-only` makes every cell `not-applicable` without observations.
 - The seed list came from `jaw9c/awesome-remote-mcp-servers` (research R4). To re-seed from a
   newer copy of that list, regenerate only servers that do not yet have a file; never overwrite
   files that carry observations.
 - New candidates come from the [official MCP registry](https://registry.modelcontextprotocol.io). Take
-  one that its vendor publishes under its own domain (`com.deepl/deepl`), that is hosted, that asks for
-  sign-in and whose documentation names the same endpoint; `source` is the registry entry. The atlas
-  does not take in the whole registry
-  ([decision 5](research/2026-12-mcp-investigations.md#decisions)).
-- Leave a server out when the vendor's terms or documentation do not allow the scan. Ahrefs is not
-  listed for that reason: its documentation does not permit standalone HTTP clients (checked
-  2026-12-31).
+  one that its vendor publishes under its own domain (`com.deepl/deepl`) or its own GitHub organisation
+  (`io.github.firecrawl/firecrawl-mcp-server`), that is hosted and whose documentation names the same
+  endpoint; `source` is the registry entry. It asks for a sign-in, or it is open or mixes both
+  ([spec 024](../specs/024-anonymous-probe/spec.md#in-three-steps)). The atlas does not take in the whole
+  registry ([decision 5](research/2026-12-mcp-investigations.md#decisions)).
+- Leave a server out when what the vendor says about the server itself does not allow the scan. Ahrefs is
+  not listed for that reason: its documentation does not permit standalone HTTP clients (checked
+  2026-12-31). Wolfram is not either: it offers its server for "limited personal use" (checked 2027-01-02).
+  The general terms of a vendor's website do not decide it; `robots.txt` does
+  ([spec 024, decision B](../specs/024-anonymous-probe/spec.md#decisions)).
 
 ## Record an observation
 

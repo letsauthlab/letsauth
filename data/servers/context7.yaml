@@ -1,0 +1,23 @@
+id: context7
+name: "Context7"
+vendor: "Upstash"
+url: https://mcp.context7.com/mcp
+homepage: https://context7.com
+transport: streamable-http
+listed: public-directory
+source: https://registry.modelcontextprotocol.io/v0.1/servers/io.github.upstash%2Fcontext7/versions/latest
+access:
+  class: public
+  method: manual
+  evidence: "https://github.com/upstash/context7/blob/master/packages/mcp/README.md — Works without an account up to a monthly limit; a free account raises it."
+  observedAt: 2027-01-02T13:20:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+auth:
+  class: none
+  method: manual
+  evidence: "https://github.com/upstash/context7/blob/master/packages/mcp/README.md — The API key is optional and raises the limit. Clients may be offered a sign-in when the anonymous allowance runs out."
+  observedAt: 2027-01-02T13:20:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+notes: >
+  Open and signed-in access side by side: https://mcp.context7.com/mcp/oauth is a second address of the same server
+  that always asks for OAuth.

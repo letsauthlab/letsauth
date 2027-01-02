@@ -1,0 +1,20 @@
+id: cloudflare-docs
+name: "Cloudflare Docs"
+vendor: "Cloudflare"
+url: https://docs.mcp.cloudflare.com/mcp
+homepage: https://developers.cloudflare.com
+transport: streamable-http
+listed: public-directory
+source: https://github.com/jaw9c/awesome-remote-mcp-servers
+access:
+  class: public
+  method: manual
+  evidence: "https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/ — Listed among Cloudflare's own servers as the one for its documentation, which is public."
+  observedAt: 2027-01-02T13:20:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+auth:
+  class: none
+  method: manual
+  evidence: "https://github.com/cloudflare/mcp-server-cloudflare/blob/main/apps/docs-ai-search/README.md — This public documentation server does not require authentication."
+  observedAt: 2027-01-02T13:20:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"

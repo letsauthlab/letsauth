@@ -1,8 +1,8 @@
 id: asana
 name: "Asana"
-url: https://mcp.asana.com/sse
+url: https://mcp.asana.com/v2/mcp
 homepage: https://asana.com
-transport: sse
+transport: streamable-http
 listed: public-directory
 source: https://github.com/jaw9c/awesome-remote-mcp-servers
 access:

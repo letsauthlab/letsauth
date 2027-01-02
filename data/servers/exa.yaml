@@ -1,0 +1,21 @@
+id: exa
+name: "Exa"
+url: https://mcp.exa.ai/mcp
+homepage: https://exa.ai
+transport: streamable-http
+listed: public-directory
+source: https://registry.modelcontextprotocol.io/v0.1/servers/ai.exa%2Fexa/versions/latest
+access:
+  class: public
+  method: manual
+  evidence: "https://exa.ai/docs/reference/exa-mcp — No account is needed to try search and fetch, at a free rate limit; an account opened by self-service adds the agent tools."
+  observedAt: 2027-01-02T13:20:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+auth:
+  class: none
+  method: manual
+  evidence: "https://exa.ai/docs/reference/exa-mcp — Keyless at this address for search and fetch. OAuth starts at the same address with ?login, and an API key in the x-api-key header is accepted."
+  observedAt: 2027-01-02T13:20:00Z
+  observedBy: "jbspeakr (documentation pass with Claude Code)"
+notes: >
+  Open and signed-in access side by side. The EU endpoint, https://mcp.eu.exa.ai/mcp, always asks for a sign-in.
