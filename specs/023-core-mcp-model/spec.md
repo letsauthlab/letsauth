@@ -53,7 +53,9 @@ Two gaps show as soon as the core specification is added:
    (decision 2 of the plan), only whether it has a title, an icon or an output schema. A tool whose name
    has another form than the specification recommends, or is used twice, is counted and not copied.
 8. **Who may read a list has four values**: `open` (at least one entry without credentials), `empty` (a
-   valid list without entries), `sign-in` (401 or 403) and `unknown` (anything else).
+   valid list without entries), `sign-in` (401 or 403) and `unknown` (anything else). Spec 024 narrowed
+   this: a 403 counts as a sign-in only with a `WWW-Authenticate` header, because filters against bots
+   send one without.
 9. **Nine facts are read from it**, with a citation each, shown on the server page under "What it offers":
    protocol versions, capabilities, announced changes, extensions, instructions, who sees the tools, their
    number, their hints, and how many describe their result. A fact that cannot be known is left out: nobody

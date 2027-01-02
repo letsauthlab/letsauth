@@ -26,7 +26,7 @@ export function httpWord(rec: RequestRecord | undefined): string {
   return `HTTP ${rec.status}`;
 }
 
-function cap(text: string): string {
+export function cap(text: string): string {
   return text.length > EVIDENCE_MAX ? `${text.slice(0, EVIDENCE_MAX - 1)}…` : text;
 }
 

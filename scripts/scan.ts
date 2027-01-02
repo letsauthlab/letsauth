@@ -4,6 +4,9 @@
  *   pnpm scan <url>                       report for any MCP server URL, nothing written
  *   pnpm scan <server-id>                 report for a listed server
  *   pnpm scan --all                       every listed server with an HTTP transport
+ *   --level anonymous                     then also ask the server over MCP, as a client without an
+ *                                         account does, up to where a sign-in begins (024); not yet
+ *                                         with --all
  *   --write                               append what the scheduled run would: observations, and a
  *                                         surface record (022) when something in it is new
  *   --summary <file>                      write the run summary (Markdown) to a file
@@ -19,9 +22,11 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { currentRevision } from "../src/lib/atlas";
 import { DATA_ROOT, type Dataset, getDataset } from "../src/lib/data";
-import { newestSurface } from "../src/lib/surfaces";
+import { newestProtocolSurface, newestSurface } from "../src/lib/surfaces";
+import { inWords, scanAnonymously } from "../src/scanner/anonymous";
 import { nodeFetcher } from "../src/scanner/fetch";
 import { guardUrl } from "../src/scanner/guard";
+import { decideProtocol, protocolChanges } from "../src/scanner/mcp-record";
 import {
   appendEntries,
   authNote,
@@ -40,6 +45,7 @@ import type { Server } from "../src/schema";
 interface Args {
   targets: string[];
   all: boolean;
+  anonymous: boolean;
   write: boolean;
   json: boolean;
   summary?: string;
@@ -48,11 +54,23 @@ interface Args {
 }
 
 function parseArgs(argv: string[]): Args {
-  const args: Args = { targets: [], all: false, write: false, json: false, timeoutMs: 10_000 };
+  const args: Args = {
+    targets: [],
+    all: false,
+    anonymous: false,
+    write: false,
+    json: false,
+    timeoutMs: 10_000,
+  };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i] as string;
     if (a === "--all") args.all = true;
-    else if (a === "--write") args.write = true;
+    else if (a === "--level") {
+      const level = argv[++i];
+      if (level !== "passive" && level !== "anonymous")
+        throw new Error("--level is passive (the default) or anonymous");
+      args.anonymous = level === "anonymous";
+    } else if (a === "--write") args.write = true;
     else if (a === "--json") args.json = true;
     else if (a === "--summary") args.summary = argv[++i];
     else if (a === "--timeout") args.timeoutMs = Number(argv[++i]);
@@ -62,9 +80,13 @@ function parseArgs(argv: string[]): Args {
   }
   if (!args.all && args.targets.length === 0) {
     throw new Error(
-      "usage: pnpm scan <url> | <server-id> | --all [--write] [--summary <file>] [--json]",
+      "usage: pnpm scan <url> | <server-id> | --all [--level anonymous] [--write] [--summary <file>] [--json]",
     );
   }
+  if (args.all && args.anonymous)
+    throw new Error(
+      "--level anonymous needs the servers by name until the weekly job runs it (024)",
+    );
   return args;
 }
 
@@ -108,6 +130,9 @@ function printReport(report: Report): void {
       `  ${r.status ?? "–"} ${r.url}${r.error ? ` (${r.error}${r.detail ? `: ${r.detail}` : ""})` : ""}`,
     );
   }
+  if (report.anonymous) out.push("", ...inWords(report.anonymous));
+  else if (report.anonymous === null)
+    out.push("", "not asked over MCP: the endpoint could not be reached");
   console.log(out.join("\n"));
 }
 
@@ -157,11 +182,16 @@ async function main(): Promise<number> {
         if (append) result.surface = { now: append, last: newestSurface(data, target.id) };
         if (held) result.surfaceHeld = held;
       }
+      if (report.anonymous) {
+        const { append, held } = decideProtocol(report.anonymous.surface, data);
+        if (append) result.protocol = { now: append, last: newestProtocolSurface(data, target.id) };
+        if (held) result.protocolHeld = held;
+      }
       if (args.write) {
         appendEntries(join(DATA_ROOT, "observations", `${target.id}.yaml`), result.appended);
         appendEntries(
           join(DATA_ROOT, "surfaces", `${target.id}.yaml`),
-          result.surface ? [result.surface.now] : [],
+          [result.surface?.now, result.protocol?.now].filter((r) => r !== undefined),
         );
       }
     }
@@ -176,6 +206,12 @@ async function main(): Promise<number> {
           `${args.write ? "appended" : "would append"} a surface record to data/surfaces/${target.id}.yaml: ${surfaceChanges(result.surface.last, result.surface.now)}`,
         );
       if (result.surfaceHeld) console.log(`surface record not renewed: ${result.surfaceHeld}`);
+      if (result.protocol)
+        console.log(
+          `${args.write ? "appended" : "would append"} a record of its answers to data/surfaces/${target.id}.yaml: ${protocolChanges(result.protocol.last, result.protocol.now)}`,
+        );
+      if (result.protocolHeld)
+        console.log(`record of its answers not renewed: ${result.protocolHeld}`);
       const unreached = unreachedNote(report, result.appended);
       if (unreached) console.log(unreached);
       if (result.authNote) console.log(result.authNote);
@@ -193,7 +229,9 @@ async function main(): Promise<number> {
       const guarded = await guardUrl(target.url);
       if (!guarded.ok) throw new Error(`refused: ${guarded.reason}`);
       const auth = target.server?.auth?.class;
-      return scan({ url: guarded.url, serverId: target.id, auth }, data, {
+      const run = args.anonymous ? scanAnonymously : scan;
+      return run({ url: guarded.url, serverId: target.id, auth }, data, {
+        timeoutMs: args.timeoutMs,
         fetcher,
         guard: guardUrl,
         now,
@@ -221,7 +259,7 @@ async function main(): Promise<number> {
     if (!args.json) console.log(`summary written to ${args.summary}`);
   }
   const appended = results.reduce((n, r) => n + r.appended.length, 0);
-  const records = results.filter((r) => r.surface).length;
+  const records = results.reduce((n, r) => n + Number(!!r.surface) + Number(!!r.protocol), 0);
   if (!args.json)
     console.log(
       `${SCANNER_ID}: ${results.length} target(s), ${appended} observation(s) and ${records} surface record(s) ${args.write ? "appended" : "to append"}`,

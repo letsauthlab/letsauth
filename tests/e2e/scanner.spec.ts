@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { getDataset } from "../../src/lib/data";
 import { requestLadder, scannerIndex, unscannedFeatures } from "../../src/lib/scanner";
+import { MAX_MESSAGES, MCP_METHODS } from "../../src/scanner/mcp-steps";
 import { SUMMARY_RULE } from "../../src/scanner/summary";
 import {
   expectEndStateUnderReducedMotion,
@@ -73,10 +74,24 @@ test.describe("scanner index (US2)", () => {
 
   test("shows the request ladder of one scan, in order", async ({ page }) => {
     await page.goto("/mcp/scanner/");
-    const lines = page.locator(".how .transcript > li");
+    const lines = page.getByRole("list", { name: "The requests of one scan" }).locator("li");
     await expect(lines.first()).toContainText("https://mcp.example.com/robots.txt");
     await expect(lines.nth(1)).toContainText("/.well-known/oauth-protected-resource/mcp");
     await expect(lines.filter({ hasText: "POST" })).toHaveCount(1);
+  });
+
+  test("says what it can ask over MCP, and that nobody is asked by the weekly scan yet (024)", async ({
+    page,
+    request,
+  }) => {
+    await page.goto("/mcp/scanner/");
+    const section = page.locator("#over-mcp");
+    for (const method of MCP_METHODS) await expect(section).toContainText(method);
+    await expect(section).toContainText(`At most ${MAX_MESSAGES} requests`);
+    await expect(section).toContainText("calls no tool, fetches no prompt and reads no resource");
+    await expect(section).toContainText("The weekly scan does not include it yet");
+    const href = await section.getByRole("link", { name: "probing.txt" }).getAttribute("href");
+    expect((await request.get(href ?? "")).ok()).toBe(true);
   });
 
   test("tells an operator how to opt out in robots.txt (028)", async ({ page }) => {

@@ -157,7 +157,11 @@ describe("the facts read from it", () => {
       ["change-notices", "Declared", "For the tools and a single resource."],
       ["extensions", "Declared", "io.modelcontextprotocol/tasks."],
       ["instructions", "1,234 characters", "The atlas does not copy the text."],
-      ["tools-visible", "Yes", "The server lists them to anyone."],
+      [
+        "tools-visible",
+        "Yes",
+        "The server lists them to anyone. With an account the list may be longer, and calling a tool may need one.",
+      ],
       [
         "tools-size",
         "3 tools",
@@ -205,6 +209,43 @@ describe("the facts read from it", () => {
       requests: [...open.requests, { method: "initialize", answer: "HTTP 400" }],
     });
     expect(both.get("protocol-revisions")?.request).toBe("server/discover");
+  });
+
+  it("say at least where the list goes on after the pages that were read (024)", () => {
+    const more = { ...open, lists: { tools: { ...open.lists.tools, more: true } } };
+    expect(rows(more).get("tools-size")).toMatchObject({
+      words: "At least 3 tools",
+      note: expect.stringContaining("48 kB, in 2 pages. The list goes on after that."),
+    });
+    expect(problems({ ...more, lists: { tools: { access: "empty", more: true } } })).not.toEqual(
+      [],
+    );
+  });
+
+  it("give the reason where nobody knows who may read the tools (024)", () => {
+    const note = (...answers: string[]) =>
+      rows({
+        ...closed,
+        requests: ["server/discover", "tools/list", "initialize"].map((method, i) => ({
+          method,
+          answer: answers[i],
+        })),
+        lists: { tools: { access: "unknown" } },
+      }).get("tools-visible")?.note;
+    expect(note("HTTP 403", "HTTP 403", "HTTP 403")).toBe("HTTP 403.");
+    expect(note("HTTP 401", "HTTP 401", "HTTP 403")).toBe("HTTP 401, and initialize: HTTP 403.");
+  });
+
+  it("do not take an error for an introduction, although it may come with HTTP 200", () => {
+    const earlier = rows({
+      ...open,
+      requests: [
+        { method: "server/discover", answer: "HTTP 200, JSON-RPC error -32601" },
+        { method: "initialize", answer: "HTTP 200" },
+        { method: "tools/list", answer: "HTTP 200" },
+      ],
+    });
+    expect(earlier.get("protocol-revisions")?.request).toBe("initialize");
   });
 
   it("do not read a field in another form than the specification gives it", () => {

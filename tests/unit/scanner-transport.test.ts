@@ -42,6 +42,22 @@ describe("DNS-pinned TLS transport", () => {
     },
   );
 
+  it("sends the body of a message, and none where there is none", async () => {
+    const end = vi.fn();
+    vi.spyOn(https, "request").mockImplementation((_input, opts, cb) => {
+      expect(opts).not.toHaveProperty("body");
+      const incoming = Object.assign(Readable.from([]), { headers: {}, statusCode: 202 });
+      queueMicrotask(() => cb?.(incoming as IncomingMessage));
+      return Object.assign(new EventEmitter(), { end }) as unknown as ReturnType<
+        typeof https.request
+      >;
+    });
+    const resolver = async () => ["93.184.216.34"];
+    await pinnedRequest(url, { ...options(), method: "POST", body: "{}" }, resolver);
+    await pinnedRequest(url, options(), resolver);
+    expect(end.mock.calls).toEqual([["{}"], [undefined]]);
+  });
+
   it.each([["127.0.0.1"], ["93.184.216.34", "169.254.169.254"], ["::1"]])(
     "refuses DNS answers %j before opening a socket",
     async (...addresses) => {

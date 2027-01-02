@@ -147,12 +147,15 @@ export const mcpList = z.discriminatedUnion("access", [
     access: z.literal("open"),
     count: z.int().positive(),
     pages: z.int().positive(),
-    /** Of the answers as sent, before any compression. */
+    /** Of the answers as JSON, before any compression. */
     bytes: z.int().positive(),
+    /** The list goes on after the pages that were read (024), so `count` is the least it has. */
+    more: z.literal(true).optional(),
   }),
   z.strictObject({ access: z.literal("empty") }),
-  /** 401 or 403 */
+  /** A 401, or a 403 with a `WWW-Authenticate` header (024). */
   z.strictObject({ access: z.literal("sign-in") }),
+  /** Anything else; the answer to the request says what. A bare 403 is often a filter against bots. */
   z.strictObject({ access: z.literal("unknown") }),
 ]);
 export type McpList = z.infer<typeof mcpList>;
@@ -185,7 +188,10 @@ export const protocolSurfaceSchema = z
   .strictObject({
     ...scan,
     method: z.literal("active-scan"),
-    /** Each method sent and the answer to it in words: `HTTP 200`, `HTTP 401`, `timeout`. */
+    /**
+     * Each method sent and the answer to it in words: `HTTP 200`, `HTTP 401`, `timeout`. Where one
+     * was sent more than once, the answer that decided.
+     */
     requests: z
       .array(
         z.strictObject({
